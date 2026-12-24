@@ -49,3 +49,15 @@ def change_unknown_results(matches: pd.DataFrame, cutoff: datetime) -> pd.DataFr
     changed.loc[unknown, "home_goals"] = 0
     changed.loc[unknown, "away_goals"] = 9
     return changed
+
+
+def make_league_with_promotion(seasons: int = 4, seed: int = 1) -> pd.DataFrame:
+    """Like make_league, but the weakest team is replaced by a new one every season.
+
+    The weakest team is number 8 in the first season, then 9, 10 and so on.
+    """
+    matches = make_league(seasons=seasons, seed=seed)
+    replacement = 8 + matches["season"] - START.year
+    for column in ("home_team_id", "away_team_id"):
+        matches[column] = matches[column].mask(matches[column] == 8, replacement)
+    return matches

@@ -15,12 +15,13 @@ from app.predictions.base import (
     MatchPrediction,
     PredictionModel,
 )
+from app.predictions.dixon_coles import DixonColesModel
 from app.predictions.elo import EloModel, EloModelSettings, elo_outcome, estimate_draw_rate
 from app.predictions.poisson import PoissonModel, PoissonSettings, estimate_strengths
 from app.predictions.service import make_fixtures
 from tests.league import START, change_unknown_results, make_league
 
-ALL_MODELS = pytest.mark.parametrize("create", [PoissonModel, EloModel])
+ALL_MODELS = pytest.mark.parametrize("create", [PoissonModel, DixonColesModel, EloModel])
 Create = Callable[[], PredictionModel]
 
 

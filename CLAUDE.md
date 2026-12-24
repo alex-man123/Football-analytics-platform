@@ -8,13 +8,14 @@ Local, modular, testable platform for football match analysis and prediction (Pr
 
 ## Current phase
 
-**Phase 3 — Feature engineering and baseline models: awaiting the owner's approval.**
-Phases 0, 1 and 2 are approved. Do not start Phase 4 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
+**Phase 4 — Dixon-Coles and backtesting: awaiting the owner's approval.**
+Phases 0 to 3 are approved. Do not start Phase 5 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
 
 ## Documentation
 
 - `docs/PROJECT_SPEC.md` — authoritative requirements. Read the sections relevant to the task.
 - `docs/PROGRESS.md` — phase status, decisions, known issues, next approved task.
+- `docs/EVALUATION.md` — how the models were tuned and measured, results and limitations.
 
 ## Session workflow
 
@@ -28,7 +29,7 @@ Phases 0, 1 and 2 are approved. Do not start Phase 4 until the owner approves it
 ## Git
 
 - One branch for each phase, for example `phase-3-features-models`. Keep the branches after merging.
-- Merge into `main` only after the owner approves the phase. Prefer fast-forward; never rewrite published history.
+- Merge into `main` only after the owner approves the phase. The owner may merge through a GitHub pull request, so fetch first. Never rewrite published history.
 - The repository is public. Commit with the GitHub `noreply` address of the first commit, never with a personal address.
 
 ## Language
@@ -53,14 +54,15 @@ No other framework or dependency without a clear justification and the owner's a
 - `backend/app/` — `api` (routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
 - `backend/app/data/` — `providers/` (one file per provider), `teams.json` (reviewed team names and IDs), `catalog.py`, `importer.py`, `resolution.py` (priority policy), `quality.py`
 - `backend/app/features/` — `matches.py` (which results are known), `elo.py`, `team_form.py`, `season_table.py`
-- `backend/app/predictions/` — `score_matrix.py`, `markets.py`, `poisson.py`, `elo.py`, `service.py`
+- `backend/app/predictions/` — `score_matrix.py`, `markets.py`, `poisson.py`, `low_scores.py` and `dixon_coles.py`, `elo.py`, `reference.py`, `tuned.py` (frozen settings), `service.py`
+- `backend/app/evaluation/` — `splits.py`, `metrics.py`, `backtest.py`, `tuning.py`, `comparison.py`
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
 - `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
-Planned in `backend/app/`, created only when needed (spec §20): `services`, `evaluation`, `agents`.
+Planned in `backend/app/`, created only when needed (spec §20): `services`, `agents`.
 
 ## Commands
 
@@ -71,6 +73,7 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - New migration (in `backend`): `.venv\Scripts\alembic revision --autogenerate -m "..."`, then read it before applying
 - Import data (in `backend`): `.venv\Scripts\python -m app.data import openfootball`, then `... report`
 - Statistics and predictions (in `backend`): `.venv\Scripts\python -m app.predictions check`, `... upcoming premier-league`
+- Evaluation (in `backend`): `.venv\Scripts\python -m app.evaluation compare validation`
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
 - Frontend (in `frontend`): `npm run dev`, `npm run build`
@@ -97,6 +100,8 @@ Modelling:
 - When the settings of a saved model change, change its version too.
 - Train 2019/20–2022/23, validate 2023/24, holdout 2024/25–2025/26. 2026/27 is for predictions only.
 - Never use holdout for modelling decisions. Freeze hyperparameters before the holdout run.
+- The holdout was evaluated on 2026-12-24. Never change settings because of its results; see `docs/EVALUATION.md`.
+- Never present predictions as up to date while results are missing.
 - Score matrix: follow the order in spec §9.3. Record tail mass before normalising.
 - Prefer NumPy vectorisation for numerical work.
 

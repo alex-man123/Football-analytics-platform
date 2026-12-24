@@ -457,6 +457,8 @@ Document:
 - Numerical stability.
 - Model limitations.
 
+**Spec note (Phase 4):** rho is learned together with the team strengths by penalised maximum likelihood, and stays between -0.25 and 0.25. If rho would give a negative probability for a match, it is limited for that match and the prediction carries a warning. The correction is applied before the tail mass is measured; it does not change the total. Matches lose half of their weight every 730 days. Formulas are in `backend/app/predictions/low_scores.py`, results and limitations in `docs/EVALUATION.md`.
+
 ### 8.4 Cold-start handling
 
 A team with insufficient historical data must not receive predictions with unjustified confidence.
@@ -489,6 +491,8 @@ Evaluate the possible strategies:
 Compare these strategies using Log Loss, Brier Score and calibration on the validation set.
 
 Choose the strategy by validation-set performance, not by intuition.
+
+**Spec note (Phase 4):** Elo uses strategy 4. The goal models learn the usual strength of recently promoted or relegated teams from earlier results. Strategy 1 was not evaluated, because there are no second-division results. See `docs/EVALUATION.md`.
 
 ### 8.6 Monte Carlo simulation
 

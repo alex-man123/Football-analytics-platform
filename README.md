@@ -2,7 +2,7 @@
 
 A local platform for analysing and predicting football matches, starting with the Premier League and La Liga. It is built for learning, experimentation and portfolio use. It does not place bets or connect to bookmakers.
 
-> **Status:** Phase 3 of 8 (features and baseline models). Predictions work from the command line. They are not in the web page yet, and the models are not tuned or fully evaluated.
+> **Status:** Phase 4 of 8 (Dixon-Coles and backtesting). Predictions and historical evaluation work from the command line. They are not in the web page yet. Current predictions are **not up to date**, because recent 2026/27 results are missing.
 
 ## Features
 
@@ -15,8 +15,9 @@ Available now:
 - A record of what each provider reported, with conflicts detected and explained
 - Data quality report
 - Team form, home and away averages, Elo ratings and season tables, using only results known before each match
-- Poisson model: 1X2, Over/Under, both teams to score and exact scores
+- Poisson and Dixon-Coles models: 1X2, Over/Under, both teams to score and exact scores
 - Elo model: 1X2
+- Backtesting on past seasons, with Log Loss, Brier Score and calibration
 - React page showing the status of the API and the database
 
 Planned features are listed in the [roadmap](#roadmap).
@@ -30,11 +31,12 @@ Browser ──> Vite + React (5173) ── /api ──> FastAPI (8000) ──> P
 - `backend/app/` — API, configuration, database models
 - `backend/app/data/` — data providers, team catalog, import and quality report
 - `backend/app/features/` — statistics calculated from past results
-- `backend/app/predictions/` — score matrix, market probabilities, Elo and Poisson models
+- `backend/app/predictions/` — score matrix, market probabilities and prediction models
+- `backend/app/evaluation/` — backtesting, metrics and choice of settings
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — automated tests
 - `frontend/src/` — React application
-- `docs/` — full specification and project progress
+- `docs/` — full specification, project progress and model evaluation
 
 ## Prerequisites
 
@@ -179,9 +181,25 @@ Run these from `backend`, after importing data:
 
 - A result counts as known three hours after kick-off. Statistics and models see only known results.
 - **Poisson** estimates an attack and a defence strength for each team, then the probability of every score. All its markets come from that one score matrix.
+- **Dixon-Coles** adds a correction to the Poisson model for 0-0, 1-0, 0-1 and 1-1.
 - **Elo** keeps one rating for each team and gives only 1X2 probabilities, because it does not estimate goals.
-- *Low confidence* means that a team has fewer than 8 league matches in the last 365 days.
+- *Low confidence* means that a team has fewer than 8 league matches in the last 365 days, or that results of matches already played are missing.
 - No probability comes from an AI language model.
+
+## How good are the predictions?
+
+The models were tested on 1,520 matches from 2024/25 and 2025/26 that were not used to choose their settings. Each match was predicted with only the results known before it.
+
+| Model | 1X2 Log Loss | 1X2 Brier Score |
+|---|---|---|
+| Reference: the same probabilities for every match | 1.072 | 0.648 |
+| Elo | 0.994 | 0.593 |
+| Poisson | 0.992 | 0.592 |
+| Dixon-Coles | 0.992 | 0.592 |
+
+Lower is better. All three models are clearly better than the reference, and there is no clear difference between them. For "both teams to score" they are no better than the reference.
+
+To repeat the test, run `.venv\Scripts\python -m app.evaluation compare holdout` from `backend`. The method, all results and the limitations are in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Changing the database schema
 
@@ -209,8 +227,9 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 
 ## Known limitations
 
-- The model settings are starting values. Tuning and full evaluation come in Phase 4
-- Promoted teams start as average teams, which is probably too optimistic
+- Predictions for 2026/27 rest on incomplete results and are marked as not up to date
+- 0-0 is predicted too often and 1-1 too rarely
+- There are no second-division results, so new teams start from what similar teams achieved before
 - Tables ignore point deductions and special rules for teams with equal points
 - OpenFootball publishes current-season results late, and has no kick-off times for future La Liga matches
 - football-data.org support is tested only with simulated answers, and its teams are not in the catalog yet

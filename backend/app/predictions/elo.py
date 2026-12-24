@@ -31,7 +31,7 @@ from app.predictions.markets import OutcomeProbabilities
 
 
 class EloModelSettings(BaseModel):
-    """Starting values. They are tuned on validation data in Phase 4."""
+    """The defaults are the starting values of version 1.0.0. See tuned.py for the tuned ones."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -46,10 +46,10 @@ class EloModelSettings(BaseModel):
 
 class EloModel:
     name = "elo"
-    version = "1.0.0"
 
-    def __init__(self, settings: EloModelSettings | None = None) -> None:
+    def __init__(self, settings: EloModelSettings | None = None, version: str = "1.0.0") -> None:
         self.settings = settings or EloModelSettings()
+        self.version = version
         self._cutoff: datetime | None = None
         self._ratings: EloRatings
         self._draw_rate: float
