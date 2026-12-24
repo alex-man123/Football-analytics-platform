@@ -10,6 +10,7 @@ EXPECTED_TABLES = {
     "teams",
     "team_external_mappings",
     "matches",
+    "match_source_records",
     "data_sources",
     "model_versions",
     "predictions",
