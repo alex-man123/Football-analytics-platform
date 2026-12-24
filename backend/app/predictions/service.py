@@ -6,15 +6,22 @@ import pandas as pd
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.features.matches import load_fixtures, load_results
+from app.features.matches import known_matches, load_fixtures, load_results
 from app.models import League, Match, MatchStatus, ModelVersion, Prediction, Season
 from app.predictions.base import Fixture, MatchPrediction, PredictionModel
+from app.predictions.dixon_coles import DixonColesModel
 from app.predictions.elo import EloModel
 from app.predictions.poisson import PoissonModel
+from app.predictions.tuned import TUNED_ELO, TUNED_GOALS, TUNED_VERSION
 
 
 def create_models() -> list[PredictionModel]:
-    return [PoissonModel(), EloModel()]
+    """The models in use, with their tuned settings."""
+    return [
+        DixonColesModel(TUNED_GOALS, TUNED_VERSION),
+        PoissonModel(TUNED_GOALS, TUNED_VERSION),
+        EloModel(TUNED_ELO, TUNED_VERSION),
+    ]
 
 
 def make_fixtures(matches: pd.DataFrame) -> list[Fixture]:
@@ -29,13 +36,21 @@ def predict_upcoming(
     fixtures = make_fixtures(load_fixtures(session, league_code, after=now).head(limit))
     if not fixtures:
         return []
-    model.fit(load_results(session, league_code), cutoff=now)
+    results = load_results(session, league_code)
+    model.fit(results, cutoff=now)
     missing = count_missing_results(session, league_code, now)
     predictions = [model.predict(fixture) for fixture in fixtures]
     if missing:
-        warning = f"missing_results: {missing} matches already played have no result yet"
+        # Such predictions must not look up to date, so they lose their normal confidence.
+        latest = known_matches(results, now)["kickoff_at"].max()
+        warning = (
+            f"missing_results: not up to date, {missing} matches already played have no "
+            f"result yet. The latest known result is from {latest:%Y-%m-%d}"
+        )
         predictions = [
-            prediction.model_copy(update={"warnings": (*prediction.warnings, warning)})
+            prediction.model_copy(
+                update={"warnings": (*prediction.warnings, warning), "confidence": "reduced"}
+            )
             for prediction in predictions
         ]
     return predictions

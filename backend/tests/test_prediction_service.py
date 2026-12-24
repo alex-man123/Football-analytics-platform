@@ -23,7 +23,7 @@ from app.models import (
 from app.predictions.base import PredictionModel
 from app.predictions.elo import EloModel, EloModelSettings
 from app.predictions.poisson import PoissonModel
-from app.predictions.service import predict_upcoming, save_predictions
+from app.predictions.service import create_models, predict_upcoming, save_predictions
 from tests.league import make_league
 
 
@@ -66,7 +66,7 @@ def now(session: Session) -> datetime:
     return matches["kickoff_at"].iloc[-10].to_pydatetime() - timedelta(minutes=1)
 
 
-@pytest.mark.parametrize("model", [PoissonModel(), EloModel()])
+@pytest.mark.parametrize("model", [*create_models(), PoissonModel(), EloModel()])
 def test_predictions_are_saved_with_their_origin(
     session: Session, now: datetime, model: PredictionModel
 ) -> None:
@@ -91,7 +91,9 @@ def test_missing_results_cause_a_warning(session: Session, now: datetime) -> Non
     late = predict_upcoming(session, EloModel(), "test", now + timedelta(days=9), limit=1)
 
     assert not any("missing_results" in warning for warning in clean[0].warnings)
-    assert any("missing_results" in warning for warning in late[0].warnings)
+    assert any("missing_results: not up to date" in warning for warning in late[0].warnings)
+    assert clean[0].confidence == "normal"
+    assert late[0].confidence == "reduced"
 
 
 def test_no_fixtures_give_no_predictions(session: Session, now: datetime) -> None:
@@ -111,7 +113,8 @@ def test_new_settings_need_a_new_version(session: Session, now: datetime) -> Non
 def test_calculations_do_not_load_network_or_llm_code() -> None:
     """The numbers must never depend on an LLM or on any other external service."""
     code = (
-        "import sys, app.features.team_form, app.features.season_table, app.predictions.service; "
+        "import sys, app.features.team_form, app.features.season_table, app.predictions.service, "
+        "app.evaluation.comparison, app.evaluation.tuning; "
         "print([name for name in sys.modules if name.split('.')[0] in "
         "('httpx', 'requests', 'openai', 'google', 'groq', 'anthropic', 'ollama') "
         "or name.startswith(('app.agents', 'app.data'))])"
