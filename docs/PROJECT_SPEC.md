@@ -406,6 +406,8 @@ Examples:
 
 Write dedicated tests to verify chronological feature construction.
 
+**Spec note — when a result is known (Phase 3, `backend/app/features/matches.py`):** a result counts as known three hours after kick-off. If only the date is known, it counts as known three hours after the end of that day. Models receive a cutoff, filter the results themselves and refuse to predict a match that starts before the cutoff.
+
 ---
 
 ## 8. Statistical Models
@@ -439,6 +441,8 @@ Take into account:
 - Cold-start situations.
 
 All rating updates must respect chronological order.
+
+**Spec note — draws (Phase 3, `backend/app/predictions/elo.py`):** Elo gives an expected score E, not a draw probability. The model uses `P(draw) = 4 * d * E * (1 - E)`, where d is the draw rate between equal teams, estimated from known results. `P(home) + P(draw) / 2` stays exactly E. Elo gives only 1X2 probabilities.
 
 ### 8.3 Dixon-Coles model
 

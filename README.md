@@ -2,7 +2,7 @@
 
 A local platform for analysing and predicting football matches, starting with the Premier League and La Liga. It is built for learning, experimentation and portfolio use. It does not place bets or connect to bookmakers.
 
-> **Status:** Phase 2 of 8 (data import). Historical results are imported. There are no predictions yet.
+> **Status:** Phase 3 of 8 (features and baseline models). Predictions work from the command line. They are not in the web page yet, and the models are not tuned or fully evaluated.
 
 ## Features
 
@@ -14,6 +14,9 @@ Available now:
 - Import of current fixtures and results from football-data.org (needs a free API key; not yet tried with real data)
 - A record of what each provider reported, with conflicts detected and explained
 - Data quality report
+- Team form, home and away averages, Elo ratings and season tables, using only results known before each match
+- Poisson model: 1X2, Over/Under, both teams to score and exact scores
+- Elo model: 1X2
 - React page showing the status of the API and the database
 
 Planned features are listed in the [roadmap](#roadmap).
@@ -26,6 +29,8 @@ Browser ──> Vite + React (5173) ── /api ──> FastAPI (8000) ──> P
 
 - `backend/app/` — API, configuration, database models
 - `backend/app/data/` — data providers, team catalog, import and quality report
+- `backend/app/features/` — statistics calculated from past results
+- `backend/app/predictions/` — score matrix, market probabilities, Elo and Poisson models
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — automated tests
 - `frontend/src/` — React application
@@ -159,6 +164,25 @@ You can repeat an import at any time. Unchanged matches are not duplicated.
 3. Check each entry and add it to that team in `teams.json`, under `"mappings"`, as `"football-data": [{"id": "...", "name": "..."}]`.
 4. Run `import football-data`, then `report`.
 
+## Statistics and predictions
+
+Run these from `backend`, after importing data:
+
+| Command | What it does |
+|---|---|
+| `.venv\Scripts\python -m app.predictions check` | Checks that the statistics of every season add up |
+| `.venv\Scripts\python -m app.predictions table premier-league 2023` | Shows the 2023/24 table |
+| `.venv\Scripts\python -m app.predictions upcoming premier-league` | Predicts the next 10 matches |
+| `.venv\Scripts\python -m app.predictions upcoming la-liga --limit 5 --save` | Predicts 5 matches and saves the predictions |
+
+**How it works:**
+
+- A result counts as known three hours after kick-off. Statistics and models see only known results.
+- **Poisson** estimates an attack and a defence strength for each team, then the probability of every score. All its markets come from that one score matrix.
+- **Elo** keeps one rating for each team and gives only 1X2 probabilities, because it does not estimate goals.
+- *Low confidence* means that a team has fewer than 8 league matches in the last 365 days.
+- No probability comes from an AI language model.
+
 ## Changing the database schema
 
 After editing a model in `backend/app/models/`, run these from `backend`:
@@ -185,7 +209,9 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 
 ## Known limitations
 
-- No models or predictions yet
+- The model settings are starting values. Tuning and full evaluation come in Phase 4
+- Promoted teams start as average teams, which is probably too optimistic
+- Tables ignore point deductions and special rules for teams with equal points
 - OpenFootball publishes current-season results late, and has no kick-off times for future La Liga matches
 - football-data.org support is tested only with simulated answers, and its teams are not in the catalog yet
 - A conflict between providers can be seen in the report, but there is no command to settle it by hand

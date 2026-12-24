@@ -1,0 +1,102 @@
+"""Elo ratings: one number for the strength of a team, updated after every match."""
+
+import heapq
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class EloSettings(BaseModel):
+    """Starting values from common practice. They are tuned on validation data in Phase 4."""
+
+    model_config = ConfigDict(frozen=True)
+
+    # New and promoted teams start here, which is also the average of the league.
+    initial_rating: float = 1500
+    # The largest possible change after one match.
+    k_factor: float = Field(default=20, gt=0)
+    # Rating points added to the home team when the expected result is calculated.
+    home_advantage: float = 60
+    # Between seasons, ratings move this far back towards the average.
+    season_regression: float = Field(default=0.25, ge=0, le=1)
+
+
+def expected_score(rating_difference: float) -> float:
+    """Expected points of a team: 1 for a win, 0.5 for a draw, 0 for a defeat."""
+    return 1 / (1 + 10 ** (-rating_difference / 400))
+
+
+@dataclass
+class EloRatings:
+    settings: EloSettings
+    # Team ID -> (rating, the season in which it was last updated).
+    saved: dict[int, tuple[float, int]] = field(default_factory=dict)
+
+    def rating(self, team_id: int, season: int) -> float:
+        """Rating of a team in a season, after the regression for each new season."""
+        average = self.settings.initial_rating
+        if team_id not in self.saved:
+            return average
+        rating, last_season = self.saved[team_id]
+        kept = (1 - self.settings.season_regression) ** max(season - last_season, 0)
+        return average + (rating - average) * kept
+
+    def expected_home_score(self, home_id: int, away_id: int, season: int) -> float:
+        difference = self.rating(home_id, season) - self.rating(away_id, season)
+        return expected_score(difference + self.settings.home_advantage)
+
+    def change(self, team_id: int, season: int, points: float) -> None:
+        self.saved[team_id] = (self.rating(team_id, season) + points, season)
+
+
+def replay(matches: pd.DataFrame, settings: EloSettings) -> tuple[EloRatings, pd.DataFrame]:
+    """Go through the matches in order and update the ratings after each result.
+
+    Returns the final ratings, and for each match the ratings before its kick-off.
+    Matches without a result get ratings but change nothing.
+
+    This is a loop because each rating depends on the previous one.
+    """
+    ratings = EloRatings(settings)
+    before = np.zeros((len(matches), 3))
+    # Results wait here until the moment they become known.
+    waiting: list[tuple[pd.Timestamp, int, int, int, int, float]] = []
+
+    def apply_results(until: pd.Timestamp | None) -> None:
+        while waiting and (until is None or waiting[0][0] <= until):
+            _, _, home_id, away_id, season, points = heapq.heappop(waiting)
+            # What one team wins, the other loses, so the average stays the same.
+            ratings.change(home_id, season, points)
+            ratings.change(away_id, season, -points)
+
+    if not matches["kickoff_at"].is_monotonic_increasing:
+        raise ValueError("Matches must be in chronological order")
+    for position, match in enumerate(matches.itertuples(index=False)):
+        apply_results(until=match.kickoff_at)
+        home_id, away_id, season = match.home_team_id, match.away_team_id, match.season
+        expected = ratings.expected_home_score(home_id, away_id, season)
+        before[position] = (
+            ratings.rating(home_id, season),
+            ratings.rating(away_id, season),
+            expected,
+        )
+        if not pd.isna(match.home_goals):
+            result = actual_score(match.home_goals, match.away_goals)
+            points = settings.k_factor * (result - expected)
+            heapq.heappush(
+                waiting, (match.available_at, position, home_id, away_id, season, points)
+            )
+    apply_results(until=None)
+
+    columns = ["home_elo", "away_elo", "expected_home_score"]
+    history = pd.DataFrame(before, columns=columns)
+    history.insert(0, "match_id", matches["match_id"].to_numpy())
+    return ratings, history
+
+
+def actual_score(home_goals: int, away_goals: int) -> float:
+    if home_goals == away_goals:
+        return 0.5
+    return 1.0 if home_goals > away_goals else 0.0

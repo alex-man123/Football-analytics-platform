@@ -8,8 +8,8 @@ Local, modular, testable platform for football match analysis and prediction (Pr
 
 ## Current phase
 
-**Phase 2 — Data import and entity resolution: awaiting the owner's approval.**
-Phases 0 and 1 are approved. Do not start Phase 3 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
+**Phase 3 — Feature engineering and baseline models: awaiting the owner's approval.**
+Phases 0, 1 and 2 are approved. Do not start Phase 4 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
 
 ## Documentation
 
@@ -23,7 +23,13 @@ Phases 0 and 1 are approved. Do not start Phase 3 until the owner approves it ex
 3. Identify the last completed and approved phase.
 4. Continue only with the next explicitly approved task.
 5. Update `docs/PROGRESS.md` after every completed task.
-6. At the end of a phase, give the report from spec §23 in Romanian, then stop and ask for approval.
+6. Finish every phase in this order: implement, run all tests, update the documentation, commit, push, verify the commit on GitHub, give the report from spec §23 in Romanian, then stop and ask for approval.
+
+## Git
+
+- One branch for each phase, for example `phase-3-features-models`. Keep the branches after merging.
+- Merge into `main` only after the owner approves the phase. Prefer fast-forward; never rewrite published history.
+- The repository is public. Commit with the GitHub `noreply` address of the first commit, never with a personal address.
 
 ## Language
 
@@ -46,13 +52,15 @@ No other framework or dependency without a clear justification and the owner's a
 
 - `backend/app/` — `api` (routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
 - `backend/app/data/` — `providers/` (one file per provider), `teams.json` (reviewed team names and IDs), `catalog.py`, `importer.py`, `resolution.py` (priority policy), `quality.py`
+- `backend/app/features/` — `matches.py` (which results are known), `elo.py`, `team_form.py`, `season_table.py`
+- `backend/app/predictions/` — `score_matrix.py`, `markets.py`, `poisson.py`, `elo.py`, `service.py`
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
 - `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
-Planned in `backend/app/`, created only when needed (spec §20): `services`, `features`, `predictions`, `evaluation`, `agents`.
+Planned in `backend/app/`, created only when needed (spec §20): `services`, `evaluation`, `agents`.
 
 ## Commands
 
@@ -62,6 +70,7 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - Migrate (in `backend`): `.venv\Scripts\alembic upgrade head`
 - New migration (in `backend`): `.venv\Scripts\alembic revision --autogenerate -m "..."`, then read it before applying
 - Import data (in `backend`): `.venv\Scripts\python -m app.data import openfootball`, then `... report`
+- Statistics and predictions (in `backend`): `.venv\Scripts\python -m app.predictions check`, `... upcoming premier-league`
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
 - Frontend (in `frontend`): `npm run dev`, `npm run build`
@@ -84,6 +93,8 @@ Data:
 
 Modelling:
 - No future information in features. No random train/test splits.
+- Reach past results only through `known_matches(matches, cutoff)`. Test a goal with `notna()`, never by truth: 0 is a valid score.
+- When the settings of a saved model change, change its version too.
 - Train 2019/20–2022/23, validate 2023/24, holdout 2024/25–2025/26. 2026/27 is for predictions only.
 - Never use holdout for modelling decisions. Freeze hyperparameters before the holdout run.
 - Score matrix: follow the order in spec §9.3. Record tail mass before normalising.
