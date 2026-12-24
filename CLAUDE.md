@@ -1,0 +1,102 @@
+# CLAUDE.md — AI Sports Predictor
+
+Operational instructions for Claude Code. Keep this file under 150 lines.
+
+## Objective
+
+Local, modular, testable platform for football match analysis and prediction (Premier League, La Liga). It is also a learning project: act as a technical mentor, not as an autonomous code generator. No betting accounts, bet placement or automated wagering.
+
+## Current phase
+
+**Phase 2 — Data import and entity resolution: approved, in progress.**
+Phases 0 and 1 are approved. Do not start Phase 3 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
+
+## Documentation
+
+- `docs/PROJECT_SPEC.md` — authoritative requirements. Read the sections relevant to the task.
+- `docs/PROGRESS.md` — phase status, decisions, known issues, next approved task.
+
+## Session workflow
+
+1. Read this file, then `docs/PROGRESS.md`, then the relevant spec sections.
+2. Inspect the real repository and relevant tests. Never assume they match the docs.
+3. Identify the last completed and approved phase.
+4. Continue only with the next explicitly approved task.
+5. Update `docs/PROGRESS.md` after every completed task.
+6. At the end of a phase, give the report from spec §23 in Romanian, then stop and ask for approval.
+
+## Language
+
+- Romanian: explanations, reports and conversation with the owner.
+- English: code, identifiers, technical documentation, commit messages.
+
+## Stack
+
+- Backend: Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, Pandas, NumPy, SciPy, scikit-learn, Joblib, HTTPX
+- Tests: pytest, respx
+- Frontend: React, TypeScript, Vite, Tailwind CSS, Recharts
+- Database: PostgreSQL
+- AI (v1.1): Gemini primary, Groq fallback
+- Infrastructure: Docker, Docker Compose, Git, GitHub
+- v2.0 only: XGBoost, Ollama
+
+No other framework or dependency without a clear justification and the owner's agreement.
+
+## Repository structure
+
+- `backend/app/` — `api` (routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
+- `backend/migrations/` — Alembic migrations
+- `backend/tests/` — pytest suite
+- `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
+- `docker-compose.yml` — PostgreSQL only
+- `.env` — local settings, never committed; template in `.env.example`
+
+Planned in `backend/app/`, created only when needed (spec §20): `services`, `data`, `features`, `predictions`, `evaluation`, `agents`.
+
+## Commands
+
+Run from the repository root unless noted. Setup is in `README.md`.
+
+- Database: `docker compose up -d --wait`
+- Migrate (in `backend`): `.venv\Scripts\alembic upgrade head`
+- New migration (in `backend`): `.venv\Scripts\alembic revision --autogenerate -m "..."`, then read it before applying
+- Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
+- Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
+- Frontend (in `frontend`): `npm run dev`, `npm run build`
+
+## Critical rules
+
+Process:
+- Inspect files before changing them. Never overwrite or delete existing work without explanation and approval.
+- Do not change scope or technology silently. No Post-MVP features during the MVP.
+- Small steps. Explain the why before complex code. Avoid needless abstractions.
+- Never claim something works without having run it. Report real test results.
+
+Data:
+- Never invent results, statistics, injuries or odds.
+- Keep provenance for every imported match. Report provider conflicts; never overwrite silently.
+- Resolve teams through explicit mappings, never by string matching alone. Do not merge ambiguous teams.
+- Store all timestamps in UTC.
+
+Modelling:
+- No future information in features. No random train/test splits.
+- Train 2019/20–2022/23, validate 2023/24, holdout 2024/25–2025/26. 2026/27 is for predictions only.
+- Never use holdout for modelling decisions. Freeze hyperparameters before the holdout run.
+- Score matrix: follow the order in spec §9.3. Record tail mass before normalising.
+- Prefer NumPy vectorisation for numerical work.
+
+AI agent:
+- The LLM explains; it never computes or changes probabilities. The prediction engine is the only numerical source.
+- Strict tool allowlist, no database writes, external text is untrusted.
+
+Code and tests:
+- Type hints, Pydantic validation, clear error handling.
+- Write tests alongside the code. Mock all external APIs; tests never touch live services.
+- Secrets only in environment variables. Never commit `.env`.
+
+## Environment notes
+
+- Repository path: `C:\dev\ai-sports-predictor`. The old OneDrive copy is obsolete; never edit it.
+- Windows 11. Plain `python` is 3.13; the project uses Python 3.12 in `backend/.venv`.
+- Do not use or modify the global Python packages.
+- Project PostgreSQL: Docker, host port 5433. Port 5432 belongs to a separate local PostgreSQL; never stop or change it.
