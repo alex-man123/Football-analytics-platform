@@ -8,6 +8,8 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.stats import poisson
 
+from app.predictions.low_scores import correct_low_scores
+
 
 class ScoreMatrixSettings(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -40,8 +42,12 @@ def build_score_matrix(
     home_expected_goals: float,
     away_expected_goals: float,
     settings: ScoreMatrixSettings | None = None,
+    rho: float = 0.0,
 ) -> ScoreMatrix:
-    """Combine two independent Poisson distributions into a matrix of exact scores."""
+    """Combine two Poisson distributions into a matrix of exact scores.
+
+    rho is the Dixon-Coles correction for low scores. 0 means no correction.
+    """
     settings = settings or ScoreMatrixSettings()
     for goals in (home_expected_goals, away_expected_goals):
         if not math.isfinite(goals) or goals <= 0:
@@ -49,13 +55,13 @@ def build_score_matrix(
 
     # Steps 1-2: build the truncated matrix and measure what it leaves out.
     max_goals = settings.initial_max_goals
-    matrix = truncated_matrix(home_expected_goals, away_expected_goals, max_goals)
+    matrix = truncated_matrix(home_expected_goals, away_expected_goals, max_goals, rho)
     tail_mass = initial_tail_mass = omitted_mass(matrix)
 
     # Steps 3-4: grow the matrix until little is left out, or until the limit.
     while tail_mass > settings.tail_mass_warning and max_goals < settings.max_goals_limit:
         max_goals += 1
-        matrix = truncated_matrix(home_expected_goals, away_expected_goals, max_goals)
+        matrix = truncated_matrix(home_expected_goals, away_expected_goals, max_goals, rho)
         tail_mass = omitted_mass(matrix)
 
     # Steps 5-6: keep the final tail mass, because normalisation would hide it.
@@ -79,10 +85,13 @@ def build_score_matrix(
     )
 
 
-def truncated_matrix(home_goals: float, away_goals: float, max_goals: int) -> np.ndarray:
+def truncated_matrix(
+    home_goals: float, away_goals: float, max_goals: int, rho: float = 0.0
+) -> np.ndarray:
     goals = np.arange(max_goals + 1)
     # For independent events, the probability of both is the product.
-    return np.outer(poisson.pmf(goals, home_goals), poisson.pmf(goals, away_goals))
+    matrix = np.outer(poisson.pmf(goals, home_goals), poisson.pmf(goals, away_goals))
+    return correct_low_scores(matrix, home_goals, away_goals, rho) if rho else matrix
 
 
 def omitted_mass(matrix: np.ndarray) -> float:
