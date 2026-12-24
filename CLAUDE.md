@@ -8,7 +8,7 @@ Local, modular, testable platform for football match analysis and prediction (Pr
 
 ## Current phase
 
-**Phase 2 — Data import and entity resolution: approved, in progress.**
+**Phase 2 — Data import and entity resolution: awaiting the owner's approval.**
 Phases 0 and 1 are approved. Do not start Phase 3 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
 
 ## Documentation
@@ -45,13 +45,14 @@ No other framework or dependency without a clear justification and the owner's a
 ## Repository structure
 
 - `backend/app/` — `api` (routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
+- `backend/app/data/` — `providers/` (one file per provider), `teams.json` (reviewed team names and IDs), `catalog.py`, `importer.py`, `resolution.py` (priority policy), `quality.py`
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
 - `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
-Planned in `backend/app/`, created only when needed (spec §20): `services`, `data`, `features`, `predictions`, `evaluation`, `agents`.
+Planned in `backend/app/`, created only when needed (spec §20): `services`, `features`, `predictions`, `evaluation`, `agents`.
 
 ## Commands
 
@@ -60,6 +61,7 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - Database: `docker compose up -d --wait`
 - Migrate (in `backend`): `.venv\Scripts\alembic upgrade head`
 - New migration (in `backend`): `.venv\Scripts\alembic revision --autogenerate -m "..."`, then read it before applying
+- Import data (in `backend`): `.venv\Scripts\python -m app.data import openfootball`, then `... report`
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
 - Frontend (in `frontend`): `npm run dev`, `npm run build`
@@ -77,6 +79,8 @@ Data:
 - Keep provenance for every imported match. Report provider conflicts; never overwrite silently.
 - Resolve teams through explicit mappings, never by string matching alone. Do not merge ambiguous teams.
 - Store all timestamps in UTC.
+- Write provider data to `match_source_records`; only `resolution.py` decides the values in `matches`.
+- Only a person links a provider's team to a team in `teams.json`.
 
 Modelling:
 - No future information in features. No random train/test splits.

@@ -6,15 +6,15 @@ Last updated: 2026-12-24
 
 **Phase 2 — Data import and entity resolution**
 
-Status: **approved by the owner, not started**
+Status: **work finished, awaiting the owner's approval**. One exit criterion is only partly met: fetching fixtures from football-data.org is tested with simulated answers, because there is no API key yet.
 
-Next approved task: **Phase 2**, including a table for the providers' original data.
+Next approved task: **none**. Phase 3 has not been approved.
 
 | Phase | Version | Status |
 |---|---|---|
 | 0 — Repository audit and specification | — | Approved 2026-12-24 |
 | 1 — Foundation and database | v1.0 | Approved 2026-12-24 |
-| 2 — Data import and entity resolution | v1.0 | Approved to start |
+| 2 — Data import and entity resolution | v1.0 | Awaiting approval |
 | 3 — Feature engineering and baseline models | v1.0 | Not started |
 | 4 — Dixon-Coles and backtesting | v1.0 | Not started |
 | 5 — REST API and frontend MVP | v1.0 | Not started |
@@ -23,6 +23,16 @@ Next approved task: **Phase 2**, including a table for the providers' original d
 | 8 — Advanced models and Post-MVP | v2.0 | Not started |
 
 ## Completed tasks
+
+### Phase 2
+
+- [x] `match_source_records` table, migration `0002`
+- [x] Provider abstraction; OpenFootball and football-data.org providers
+- [x] Reviewed team catalog: 61 teams, 81 OpenFootball names
+- [x] Import with validation, duplicate detection, conflict handling and provenance
+- [x] Both OpenFootball score formats, with tests for 0-0 matches
+- [x] Data quality report and command line
+- [x] Real data imported: 6,080 matches, of which 5,320 in completed seasons
 
 ### Phase 1
 
@@ -49,10 +59,8 @@ Next approved task: **Phase 2**, including a table for the providers' original d
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-### Requirements the owner added for Phase 2
-
-- Handle both OpenFootball score formats explicitly: `[0, 0]` and `{"ft": [0, 0]}`.
-- Add tests proving that 0-0 matches are imported correctly.
+- [ ] Owner reviews and approves Phase 2
+- [ ] Owner registers for a football-data.org key; then add its team IDs to `teams.json` and run the first real import
 
 ## Phase 0 audit findings
 
@@ -107,31 +115,59 @@ State of the repository and computer before Phase 1.
 | 2026-12-24 | Tests run on real PostgreSQL, in temporary databases | Constraints and JSONB behave differently in SQLite |
 | 2026-12-24 | Owner: add a table for each provider's original match data | Keeps provenance and makes differences between providers visible |
 
+| 2026-12-24 | Only additions to the `matches` table: `kickoff_confirmed`, `resolution` | The approved schema stays valid |
+| 2026-12-24 | A new provider record is stored only when kick-off, status or score changes | Keeps history without needless duplication |
+| 2026-12-24 | Priority: OpenFootball for results, football-data.org for kick-off times | Follows the responsibilities in spec §5.1 |
+| 2026-12-24 | Any disagreement about a result marks the match as a conflict | Unclear results must not reach the models |
+| 2026-12-24 | A match with only a date is stored at 00:00 UTC with `kickoff_confirmed = false` | Fixtures stay visible without inventing a time |
+| 2026-12-24 | Awarded matches count as cancelled | Their score was decided, not played |
+| 2026-12-24 | The team catalog is a file in Git, not only rows in the database | Changes can be reviewed |
+| 2026-12-24 | Commits use the GitHub `noreply` address | The repository is public |
+
 ## Known issues and risks
 
 | # | Issue | Proposed handling | Phase |
 |---|---|---|---|
 | 1 | The repository is inside OneDrive. Syncing `.venv` and `node_modules` can cause locked files and slow installs | **Resolved:** moved to `C:\dev\ai-sports-predictor` | 1 |
 | 2 | Local PostgreSQL already uses port 5432 | **Resolved:** Docker database uses host port 5433 | 1 |
-| 3 | Skipping list-form scores would remove every 0-0 from 2025/26 and bias the holdout | Accept both formats; test with both | 2 |
-| 4 | Team names differ between seasons of the same provider | Explicit, reviewed mapping table | 2 |
-| 5 | OpenFootball has no match IDs or team IDs | Build a deterministic external key; use the source name as external team ID | 2 |
-| 6 | OpenFootball times have no time zone, but storage must be UTC | Confirm the convention, then convert using each league's time zone | 2 |
-| 7 | OpenFootball lags on 2026/27 results | Use football-data.org for the current season; its access limits are not yet verified | 2 |
+| 3 | Skipping list-form scores would remove every 0-0 from 2025/26 and bias the holdout | **Resolved:** both formats are read; the number of 0-0 matches equals the source in every season | 2 |
+| 4 | Team names differ between seasons of the same provider | **Resolved:** `teams.json` and `team_external_mappings` | 2 |
+| 5 | OpenFootball has no match IDs or team IDs | **Resolved:** key built from competition, season and team names | 2 |
+| 6 | OpenFootball times have no time zone, but storage must be UTC | **Resolved:** times are local; confirmed against an independent source | 2 |
+| 7 | OpenFootball lags on 2026/27 results | **Open:** 213 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
 | 8 | Elo alone gives no goals, exact scores or Over/Under, and needs a rule for draws | Limit Elo to 1X2 and document the draw method | 3 |
 | 9 | Promoted-team strategy 1 needs second-tier results, which are outside the initial competitions | See open decision 1 | 4 |
 | 10 | Validation holds one season, so only 6 promoted teams, for comparing 5 strategies | Report uncertainty; do not over-read small differences | 4 |
 | 11 | 2023/24 is used for tuning, strategy choice and later calibration | Document possible optimism; keep holdout untouched | 4, 6 |
 | 12 | A postponed match keeps its original matchweek label | Build training windows by date, never by matchweek number | 4 |
-| 13 | `matches` stores the provenance of one provider only, but provider conflicts require keeping the original data of each | Approved by the owner: separate table for provider records | 2 |
-| 14 | 290 La Liga 2026/27 matches in OpenFootball have no kick-off time, and `matches.kickoff_at` is mandatory | Take current-season fixtures from football-data.org; never invent a time | 2 |
+| 13 | `matches` stores the provenance of one provider only, but provider conflicts require keeping the original data of each | **Resolved:** `match_source_records` | 2 |
+| 14 | 290 La Liga 2026/27 matches in OpenFootball have no kick-off time, and `matches.kickoff_at` is mandatory | Stored as not confirmed; football-data.org will supply the times | 2 |
 | 15 | Starlette's test client warns that `httpx` is deprecated in favour of `httpx2` | Keep `httpx`, as the spec requires; review when upgrading FastAPI | 5 |
+| 16 | The football-data.org provider was written from the documentation and never used with real answers | Check it as soon as a key exists | 2 |
+| 17 | It is not known whether the free football-data.org plan includes past seasons | Only the current season is imported by default | 2 |
+| 18 | A conflict can be seen, but not settled by hand | Add a command when the first real conflict appears | 2 |
+| 19 | 10 historical kick-off times differ by 5 to 30 minutes from an independent source | Accepted: the dates and the order of match days are not affected | 3 |
 
 ## Open decisions for the owner
 
 1. Promoted-team initialisation, including whether strategy 1 needs second-tier data. Postponed by the owner to Phase 4.
+2. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are no longer used, because `match_source_records` holds this information. Recommended: yes.
 
 ## Tests and results
+
+### Phase 2, run on 2026-12-24
+
+| Check | Result |
+|---|---|
+| `pytest` | 117 passed, 1 deprecation warning (issue 15) |
+| `alembic upgrade head`, `alembic check` | Applied; models and migrations match |
+| Real import from OpenFootball | 16 seasons, 6,080 matches, 0 records not accepted |
+| Second import of the same data | 6,080 unchanged, nothing added |
+| Completeness | 380 of 380 matches and 20 teams in each season |
+| Results against football-data.co.uk | 5,439 compared, 0 differences |
+| Kick-off dates and times against football-data.co.uk | Dates identical; 10 times differ by 5 to 30 minutes |
+
+football-data.co.uk was used only for this check. It is not a data source of the project. Season 2019/20 is complete, with 380 verified matches in each league, although it ended in July 2020. Its effect on the models will be evaluated in Phase 4.
 
 ### Phase 1, run on 2026-12-24
 

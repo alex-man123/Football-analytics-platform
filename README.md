@@ -2,7 +2,7 @@
 
 A local platform for analysing and predicting football matches, starting with the Premier League and La Liga. It is built for learning, experimentation and portfolio use. It does not place bets or connect to bookmakers.
 
-> **Status:** Phase 1 of 8 (foundation and database). There is no football data and there are no predictions yet.
+> **Status:** Phase 2 of 8 (data import). Historical results are imported. There are no predictions yet.
 
 ## Features
 
@@ -10,6 +10,10 @@ Available now:
 
 - FastAPI backend with a health endpoint that also checks the database
 - PostgreSQL schema for leagues, seasons, teams, matches, predictions and evaluation results
+- Import of Premier League and La Liga matches since 2019/20, from OpenFootball
+- Import of current fixtures and results from football-data.org (needs a free API key; not yet tried with real data)
+- A record of what each provider reported, with conflicts detected and explained
+- Data quality report
 - React page showing the status of the API and the database
 
 Planned features are listed in the [roadmap](#roadmap).
@@ -21,6 +25,7 @@ Browser ──> Vite + React (5173) ── /api ──> FastAPI (8000) ──> P
 ```
 
 - `backend/app/` — API, configuration, database models
+- `backend/app/data/` — data providers, team catalog, import and quality report
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — automated tests
 - `frontend/src/` — React application
@@ -51,6 +56,7 @@ Open `.env` and set your own `POSTGRES_PASSWORD`. Git ignores this file.
 | `POSTGRES_DB` | Database name | `football` |
 | `POSTGRES_USER` | Database user | `football` |
 | `POSTGRES_PASSWORD` | Database password | none, you must set it |
+| `FOOTBALL_DATA_API_KEY` | Key for football-data.org | empty; needed only for that provider |
 
 PostgreSQL reads the name, user and password only when it first creates its data volume. Changing them in `.env` later does not change an existing database.
 
@@ -75,6 +81,16 @@ py -3.12 -m venv .venv
 cd ..\frontend
 npm ci
 ```
+
+### 5. Import football data
+
+```powershell
+cd ..\backend
+.venv\Scripts\python -m app.data import openfootball
+.venv\Scripts\python -m app.data report
+```
+
+This takes about 20 seconds and needs an internet connection. See [Football data](#football-data) for details.
 
 ## Running the application
 
@@ -114,6 +130,35 @@ cd frontend
 npm run build
 ```
 
+## Football data
+
+Run these from `backend`:
+
+| Command | What it does |
+|---|---|
+| `.venv\Scripts\python -m app.data import openfootball` | Imports all seasons since 2019/20 |
+| `.venv\Scripts\python -m app.data import openfootball --season 2026` | Imports only 2026/27 |
+| `.venv\Scripts\python -m app.data import football-data` | Imports the current season; needs the API key |
+| `.venv\Scripts\python -m app.data report` | Shows what is complete, missing or contradictory |
+| `.venv\Scripts\python -m app.data unknown-teams football-data` | Lists teams that are not in the catalog |
+
+You can repeat an import at any time. Unchanged matches are not duplicated.
+
+**How a match is saved.** `match_source_records` keeps what each provider reported, with the original data. `matches` holds the values the application uses, chosen by these rules:
+
+- Results: OpenFootball first, then football-data.org.
+- Kick-off times: football-data.org first, then OpenFootball. A confirmed time always wins over a date without a time.
+- If results differ, the match is marked as a conflict and the report shows every value. A result is never replaced silently.
+
+**Teams.** Providers use different names for the same club. `backend/app/data/teams.json` lists which names and IDs belong to which team. The import never guesses: a match with an unknown team is kept apart and shown in the report until you add the team to the file.
+
+**Setting up football-data.org:**
+
+1. [Register for a free key](https://www.football-data.org/client/register) and set `FOOTBALL_DATA_API_KEY` in `.env`.
+2. Run `unknown-teams football-data`. For each team it prints an entry and, if one exists, the team with the same name.
+3. Check each entry and add it to that team in `teams.json`, under `"mappings"`, as `"football-data": [{"id": "...", "name": "..."}]`.
+4. Run `import football-data`, then `report`.
+
 ## Changing the database schema
 
 After editing a model in `backend/app/models/`, run these from `backend`:
@@ -135,14 +180,15 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 
 ## Data sources
 
-None is connected yet. Phase 2 will add:
-
-- [OpenFootball](https://github.com/openfootball/football.json) for historical results
-- [football-data.org](https://www.football-data.org/) for fixtures and current matches
+- [OpenFootball](https://github.com/openfootball/football.json) for historical results. No key needed.
+- [football-data.org](https://www.football-data.org/) for fixtures and current matches. The free plan allows 10 requests a minute, and its scores are delayed.
 
 ## Known limitations
 
-- No match data, models or predictions yet
+- No models or predictions yet
+- OpenFootball publishes current-season results late, and has no kick-off times for future La Liga matches
+- football-data.org support is tested only with simulated answers, and its teams are not in the catalog yet
+- A conflict between providers can be seen in the report, but there is no command to settle it by hand
 - For local development only: there is no authentication or production deployment setup
 
 ## Roadmap

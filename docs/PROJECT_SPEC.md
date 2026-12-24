@@ -228,6 +228,13 @@ When sources disagree:
 
 All timestamps must be stored consistently in UTC.
 
+**Spec note — priority policy (Phase 2, `backend/app/data/resolution.py`):**
+
+- Results come from OpenFootball first, kick-off times from football-data.org first. A confirmed time wins over a date without a time.
+- A match is *verified* when it has a valid result and no provider contradicts it. One provider is enough.
+- Different results, a cancelled match with a result, or a provider that changes its own result mark the match as a *conflict*. The chosen value and all reported values are stored in `matches.resolution`.
+- Matches in conflict are not verified, so they must not be used for modelling (section 5.3).
+
 ### 5.3 Match filtering
 
 The primary modelling dataset must contain verified league matches completed in regulation time.
@@ -322,12 +329,15 @@ Implement the following tables:
 - `teams`
 - `team_external_mappings`
 - `matches`
+- `match_source_records`
 - `data_sources`
 - `model_versions`
 - `predictions`
 - `evaluation_results`
 
 A `prediction_features` table may be added only if there is a concrete technical reason.
+
+**Spec note:** `match_source_records` was added with the owner's approval on 2026-12-24. It stores what each provider reported about a match: the original data, the values read from it and any problems found. `matches` holds only the chosen values. A new record is added only when the reported kick-off, status or score changes.
 
 Use SQLAlchemy models and Alembic migrations.
 
@@ -1776,7 +1786,7 @@ Checked on 2026-12-24 by a script that compared this document with the source pr
 | Bullet items | 650 | 650 |
 | Numbered items | 72 | 72 |
 
-Every section has the same number of bullets and numbered items as its source. All identifiers, endpoints and parameters in backticks match, apart from two names added by the spec note in section 20. The script checks structure and identifiers, not the wording of the translation.
+When this was checked, every section had the same number of bullets and numbered items as its source. Later additions are marked as spec notes: section 6.3 has one more table. All identifiers, endpoints and parameters in backticks match, apart from two names added by the spec note in section 20. The script checks structure and identifiers, not the wording of the translation.
 
 | # | Source section | Covered | Delivered in |
 |---|---|---|---|
