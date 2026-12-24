@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     postgres_user: str
     # SecretStr is masked when settings are printed or logged.
     postgres_password: SecretStr
+
+    # Optional: only the football-data.org import needs it.
+    football_data_api_key: SecretStr | None = None
+
+    @field_validator("football_data_api_key", mode="before")
+    @classmethod
+    def empty_key_means_missing(cls, value: object) -> object:
+        return None if value == "" else value
 
     @property
     def database_url(self) -> URL:

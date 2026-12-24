@@ -12,6 +12,10 @@ alembic==1.20.1
 psycopg[binary]==3.3.11
 SQLAlchemy==2.1.10
 
-# Tests
+# Data import. tzdata provides time zones on Windows.
 httpx==0.29.0
+tzdata==2026.6
+
+# Tests
 pytest==9.2.0
+respx==0.23.1

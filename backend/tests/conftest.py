@@ -4,7 +4,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL, Engine, text
@@ -39,6 +41,19 @@ def alembic_config(url: URL) -> Config:
     config = Config(ALEMBIC_INI)
     config.attributes["url"] = url
     return config
+
+
+@pytest.fixture(autouse=True)
+def mocked_http() -> Iterator[respx.MockRouter]:
+    """Block the network: a request without a prepared answer fails the test."""
+    with respx.mock(assert_all_called=False) as router:
+        yield router
+
+
+@pytest.fixture
+def client() -> Iterator[httpx.Client]:
+    with httpx.Client() as http_client:
+        yield http_client
 
 
 @pytest.fixture(scope="session")

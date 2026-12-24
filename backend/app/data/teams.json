@@ -1,0 +1,124 @@
+[
+  {"name": "Arsenal", "country": "England", "mappings": {
+    "openfootball": [{"id": "Arsenal FC", "name": "Arsenal FC"}]}},
+  {"name": "Aston Villa", "country": "England", "mappings": {
+    "openfootball": [{"id": "Aston Villa", "name": "Aston Villa"}, {"id": "Aston Villa FC", "name": "Aston Villa FC"}]}},
+  {"name": "Bournemouth", "country": "England", "mappings": {
+    "openfootball": [{"id": "AFC Bournemouth", "name": "AFC Bournemouth"}]}},
+  {"name": "Brentford", "country": "England", "mappings": {
+    "openfootball": [{"id": "Brentford FC", "name": "Brentford FC"}]}},
+  {"name": "Brighton & Hove Albion", "country": "England", "mappings": {
+    "openfootball": [{"id": "Brighton & Hove Albion", "name": "Brighton & Hove Albion"}, {"id": "Brighton & Hove Albion FC", "name": "Brighton & Hove Albion FC"}]}},
+  {"name": "Burnley", "country": "England", "mappings": {
+    "openfootball": [{"id": "Burnley FC", "name": "Burnley FC"}]}},
+  {"name": "Chelsea", "country": "England", "mappings": {
+    "openfootball": [{"id": "Chelsea FC", "name": "Chelsea FC"}]}},
+  {"name": "Coventry City", "country": "England", "mappings": {
+    "openfootball": [{"id": "Coventry City FC", "name": "Coventry City FC"}]}},
+  {"name": "Crystal Palace", "country": "England", "mappings": {
+    "openfootball": [{"id": "Crystal Palace", "name": "Crystal Palace"}, {"id": "Crystal Palace FC", "name": "Crystal Palace FC"}]}},
+  {"name": "Everton", "country": "England", "mappings": {
+    "openfootball": [{"id": "Everton FC", "name": "Everton FC"}]}},
+  {"name": "Fulham", "country": "England", "mappings": {
+    "openfootball": [{"id": "Fulham FC", "name": "Fulham FC"}]}},
+  {"name": "Hull City", "country": "England", "mappings": {
+    "openfootball": [{"id": "Hull City AFC", "name": "Hull City AFC"}]}},
+  {"name": "Ipswich Town", "country": "England", "mappings": {
+    "openfootball": [{"id": "Ipswich Town FC", "name": "Ipswich Town FC"}]}},
+  {"name": "Leeds United", "country": "England", "mappings": {
+    "openfootball": [{"id": "Leeds United FC", "name": "Leeds United FC"}]}},
+  {"name": "Leicester City", "country": "England", "mappings": {
+    "openfootball": [{"id": "Leicester City", "name": "Leicester City"}, {"id": "Leicester City FC", "name": "Leicester City FC"}]}},
+  {"name": "Liverpool", "country": "England", "mappings": {
+    "openfootball": [{"id": "Liverpool FC", "name": "Liverpool FC"}]}},
+  {"name": "Luton Town", "country": "England", "mappings": {
+    "openfootball": [{"id": "Luton Town FC", "name": "Luton Town FC"}]}},
+  {"name": "Manchester City", "country": "England", "mappings": {
+    "openfootball": [{"id": "Manchester City", "name": "Manchester City"}, {"id": "Manchester City FC", "name": "Manchester City FC"}]}},
+  {"name": "Manchester United", "country": "England", "mappings": {
+    "openfootball": [{"id": "Manchester United", "name": "Manchester United"}, {"id": "Manchester United FC", "name": "Manchester United FC"}]}},
+  {"name": "Newcastle United", "country": "England", "mappings": {
+    "openfootball": [{"id": "Newcastle United", "name": "Newcastle United"}, {"id": "Newcastle United FC", "name": "Newcastle United FC"}]}},
+  {"name": "Norwich City", "country": "England", "mappings": {
+    "openfootball": [{"id": "Norwich City", "name": "Norwich City"}, {"id": "Norwich City FC", "name": "Norwich City FC"}]}},
+  {"name": "Nottingham Forest", "country": "England", "mappings": {
+    "openfootball": [{"id": "Nottingham Forest FC", "name": "Nottingham Forest FC"}]}},
+  {"name": "Sheffield United", "country": "England", "mappings": {
+    "openfootball": [{"id": "Sheffield United", "name": "Sheffield United"}, {"id": "Sheffield United FC", "name": "Sheffield United FC"}]}},
+  {"name": "Southampton", "country": "England", "mappings": {
+    "openfootball": [{"id": "Southampton FC", "name": "Southampton FC"}]}},
+  {"name": "Sunderland", "country": "England", "mappings": {
+    "openfootball": [{"id": "Sunderland AFC", "name": "Sunderland AFC"}]}},
+  {"name": "Tottenham Hotspur", "country": "England", "mappings": {
+    "openfootball": [{"id": "Tottenham Hotspur", "name": "Tottenham Hotspur"}, {"id": "Tottenham Hotspur FC", "name": "Tottenham Hotspur FC"}]}},
+  {"name": "Watford", "country": "England", "mappings": {
+    "openfootball": [{"id": "Watford FC", "name": "Watford FC"}]}},
+  {"name": "West Bromwich Albion", "country": "England", "mappings": {
+    "openfootball": [{"id": "West Bromwich Albion FC", "name": "West Bromwich Albion FC"}]}},
+  {"name": "West Ham United", "country": "England", "mappings": {
+    "openfootball": [{"id": "West Ham United", "name": "West Ham United"}, {"id": "West Ham United FC", "name": "West Ham United FC"}]}},
+  {"name": "Wolverhampton Wanderers", "country": "England", "mappings": {
+    "openfootball": [{"id": "Wolverhampton Wanderers", "name": "Wolverhampton Wanderers"}, {"id": "Wolverhampton Wanderers FC", "name": "Wolverhampton Wanderers FC"}]}},
+  {"name": "Alavés", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "CD Alavés", "name": "CD Alavés"}, {"id": "Deportivo Alavés", "name": "Deportivo Alavés"}]}},
+  {"name": "Almería", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "UD Almería", "name": "UD Almería"}]}},
+  {"name": "Athletic Club", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Athletic Club", "name": "Athletic Club"}]}},
+  {"name": "Atlético Madrid", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Atlético Madrid", "name": "Atlético Madrid"}, {"id": "Club Atlético de Madrid", "name": "Club Atlético de Madrid"}]}},
+  {"name": "Barcelona", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "FC Barcelona", "name": "FC Barcelona"}]}},
+  {"name": "Cádiz", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Cádiz CF", "name": "Cádiz CF"}]}},
+  {"name": "Celta Vigo", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "RC Celta", "name": "RC Celta"}, {"id": "RC Celta de Vigo", "name": "RC Celta de Vigo"}]}},
+  {"name": "Deportivo La Coruña", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "RC Deportivo La Coruña", "name": "RC Deportivo La Coruña"}]}},
+  {"name": "Eibar", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "SD Eibar", "name": "SD Eibar"}]}},
+  {"name": "Elche", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Elche CF", "name": "Elche CF"}]}},
+  {"name": "Espanyol", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Espanyol Barcelona", "name": "Espanyol Barcelona"}, {"id": "RCD Espanyol de Barcelona", "name": "RCD Espanyol de Barcelona"}]}},
+  {"name": "Getafe", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Getafe CF", "name": "Getafe CF"}]}},
+  {"name": "Girona", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Girona FC", "name": "Girona FC"}]}},
+  {"name": "Granada", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Granada CF", "name": "Granada CF"}]}},
+  {"name": "Huesca", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "SD Huesca", "name": "SD Huesca"}]}},
+  {"name": "Las Palmas", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "UD Las Palmas", "name": "UD Las Palmas"}]}},
+  {"name": "Leganés", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "CD Leganés", "name": "CD Leganés"}]}},
+  {"name": "Levante", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Levante UD", "name": "Levante UD"}]}},
+  {"name": "Málaga", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Málaga CF", "name": "Málaga CF"}]}},
+  {"name": "Mallorca", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "RCD Mallorca", "name": "RCD Mallorca"}]}},
+  {"name": "Osasuna", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "CA Osasuna", "name": "CA Osasuna"}]}},
+  {"name": "Racing Santander", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Real Racing Club de Santander", "name": "Real Racing Club de Santander"}]}},
+  {"name": "Rayo Vallecano", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Rayo Vallecano de Madrid", "name": "Rayo Vallecano de Madrid"}]}},
+  {"name": "Real Betis", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Real Betis", "name": "Real Betis"}, {"id": "Real Betis Balompié", "name": "Real Betis Balompié"}]}},
+  {"name": "Real Madrid", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Real Madrid", "name": "Real Madrid"}, {"id": "Real Madrid CF", "name": "Real Madrid CF"}]}},
+  {"name": "Real Oviedo", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Real Oviedo", "name": "Real Oviedo"}]}},
+  {"name": "Real Sociedad", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Real Sociedad", "name": "Real Sociedad"}, {"id": "Real Sociedad de Fútbol", "name": "Real Sociedad de Fútbol"}]}},
+  {"name": "Real Valladolid", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Real Valladolid", "name": "Real Valladolid"}, {"id": "Real Valladolid CF", "name": "Real Valladolid CF"}]}},
+  {"name": "Sevilla", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Sevilla FC", "name": "Sevilla FC"}]}},
+  {"name": "Valencia", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Valencia CF", "name": "Valencia CF"}]}},
+  {"name": "Villarreal", "country": "Spain", "mappings": {
+    "openfootball": [{"id": "Villarreal CF", "name": "Villarreal CF"}]}}
+]
