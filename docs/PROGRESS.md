@@ -4,27 +4,43 @@ Last updated: 2026-12-24
 
 ## Current phase
 
-**Phase 3 — Feature engineering and baseline models**
+**Phase 4 — Dixon-Coles and backtesting**
 
 Status: **work finished, awaiting the owner's approval**
 
-Next approved task: **none**. Phase 4 has not been approved.
+Next approved task: **none**. Phase 5 has not been approved.
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
+
+**Current predictions are not up to date.** Season 2026/27 is incomplete: 211 matches that should have been played have no result, and the latest known result is from 2026-09-20. The application marks such predictions with a warning and low confidence.
 
 | Phase | Version | Status |
 |---|---|---|
 | 0 — Repository audit and specification | — | Approved 2026-12-24 |
 | 1 — Foundation and database | v1.0 | Approved 2026-12-24 |
 | 2 — Data import and entity resolution | v1.0 | Approved 2026-12-24, with one open criterion |
-| 3 — Feature engineering and baseline models | v1.0 | Awaiting approval |
-| 4 — Dixon-Coles and backtesting | v1.0 | Not started |
+| 3 — Feature engineering and baseline models | v1.0 | Approved 2026-12-24 |
+| 4 — Dixon-Coles and backtesting | v1.0 | Awaiting approval |
 | 5 — REST API and frontend MVP | v1.0 | Not started |
 | 6 — Calibration and Monte Carlo | v1.1 | Not started |
 | 7 — AI Research Agent | v1.1 | Not started |
 | 8 — Advanced models and Post-MVP | v2.0 | Not started |
 
 ## Completed tasks
+
+### Phase 4
+
+- [x] Phase 3 merged into `main` through pull request #1; content identical to the tested branch
+- [x] Dixon-Coles model, with rho learned together with the team strengths
+- [x] Time decay and a learned strength for teams new to the league
+- [x] Five Elo strategies for promoted teams
+- [x] Reference model
+- [x] Expanding-window backtesting, trained again before every match day
+- [x] Log Loss, Brier Score, calibration diagnostics, accuracy, precision, recall and F1
+- [x] Tuning on 2021/22 to 2023/24; settings committed and pushed before the holdout evaluation
+- [x] Holdout evaluation of 2024/25 and 2025/26
+- [x] 132 evaluation results saved in the database, for 7 model versions
+- [x] Method, results and limitations in `docs/EVALUATION.md`
 
 ### Phase 3
 
@@ -72,7 +88,7 @@ Next approved task: **none**. Phase 4 has not been approved.
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Owner reviews and approves Phase 3
+- [ ] Owner reviews and approves Phase 4
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
 ## Phase 0 audit findings
@@ -146,6 +162,16 @@ State of the repository and computer before Phase 1.
 | 2026-12-24 | All model settings are untuned starting values | Tuning belongs to Phase 4, on 2023/24 only |
 | 2026-12-24 | No rest days: cup and European matches are missing, so they would be wrong | Spec §7 allows them only with reliable data |
 | 2026-12-24 | No head-to-head statistics yet | Optional in spec §7; needed by the AI agent in Phase 7 |
+| 2026-12-24 | Owner: keep `external_id`, `source_payload` and `imported_at` until football-data.org works with the real API | Dependencies can then be checked |
+| 2026-12-24 | Owner: promoted teams must not be assumed to be average | Confirmed by the data: it is the worst Elo strategy |
+| 2026-12-24 | The rules for choosing settings were written before the first tuning run | Prevents choosing whatever looks best afterwards |
+| 2026-12-24 | One set of settings for both leagues | Separate settings gave no better predictions |
+| 2026-12-24 | Elo starts promoted teams at the average of the weakest 25% of the previous season | Better on validation in all measures. Departs from the strict rule; explained in `EVALUATION.md` |
+| 2026-12-24 | Goal models learn the strength of new teams from earlier ones | Clearly better on validation |
+| 2026-12-24 | Tuned models are version 1.1.0; the starting values stay available as 1.0.0 | Both can be compared at any time |
+| 2026-12-24 | Season 2019/20 stays in the training data | Without it, the predictions for 2021/22 are clearly worse |
+| 2026-12-24 | Predictions made while results are missing get low confidence | They must not look up to date |
+| 2026-12-24 | No scikit-learn: the metrics are a few lines of NumPy, tested against calculations by hand | No new dependency |
 
 ## Known issues and risks
 
@@ -159,10 +185,10 @@ State of the repository and computer before Phase 1.
 | 6 | OpenFootball times have no time zone, but storage must be UTC | **Resolved:** times are local; confirmed against an independent source | 2 |
 | 7 | OpenFootball lags on 2026/27 results | **Open:** 213 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
 | 8 | Elo alone gives no goals, exact scores or Over/Under, and needs a rule for draws | **Resolved:** Elo gives only 1X2; the draw method is in spec §8.2 | 3 |
-| 9 | Promoted-team strategy 1 needs second-tier results, which are outside the initial competitions | See open decision 1 | 4 |
-| 10 | Validation holds one season, so only 6 promoted teams, for comparing 5 strategies | Report uncertainty; do not over-read small differences | 4 |
+| 9 | Promoted-team strategy 1 needs second-tier results, which are outside the initial competitions | Not evaluated; the other four strategies were | 4 |
+| 10 | Validation holds one season, so only 6 promoted teams, for comparing 5 strategies | **Accepted:** intervals are reported, and two more seasons were added for comparison | 4 |
 | 11 | 2023/24 is used for tuning, strategy choice and later calibration | Document possible optimism; keep holdout untouched | 4, 6 |
-| 12 | A postponed match keeps its original matchweek label | Build training windows by date, never by matchweek number | 4 |
+| 12 | A postponed match keeps its original matchweek label | **Resolved:** backtesting groups matches by date | 4 |
 | 13 | `matches` stores the provenance of one provider only, but provider conflicts require keeping the original data of each | **Resolved:** `match_source_records` | 2 |
 | 14 | 290 La Liga 2026/27 matches in OpenFootball have no kick-off time, and `matches.kickoff_at` is mandatory | Stored as not confirmed; football-data.org will supply the times | 2 |
 | 15 | Starlette's test client warns that `httpx` is deprecated in favour of `httpx2` | Keep `httpx`, as the spec requires; review when upgrading FastAPI | 5 |
@@ -170,17 +196,44 @@ State of the repository and computer before Phase 1.
 | 17 | It is not known whether the free football-data.org plan includes past seasons | Only the current season is imported by default | 2 |
 | 18 | A conflict can be seen, but not settled by hand | Add a command when the first real conflict appears | 2 |
 | 19 | 10 historical kick-off times differ by 5 to 30 minutes from an independent source | Accepted: the dates and the order of match days are not affected | 3 |
-| 20 | Promoted teams start as average teams in both models, which is probably too optimistic | Compare the strategies on validation data | 4 |
-| 21 | In 2023/24, the Poisson model expected 2.9 goals per Premier League match, but 3.3 were scored | Study the training window and time decay on validation data | 4 |
+| 20 | Promoted teams start as average teams in both models, which is probably too optimistic | **Resolved:** both kinds of models now start them below the average | 4 |
+| 21 | In 2023/24, the Poisson model expected 2.9 goals per Premier League match, but 3.3 were scored | **Resolved:** a feature of that season. On the holdout, 2.76 goals were expected and 2.75 scored | 4 |
 | 22 | A newly promoted team and a well-known team can both get average strength; only the warning shows the difference | Keep the warning visible in the API and the web page | 5 |
 | 23 | Predictions for 2026/27 use results only up to 2026-09-20, because newer ones are missing | Every prediction carries a warning; solved by the football-data.org import | 2 |
+| 24 | The holdout has been seen, so it can no longer judge new models without bias | Test new models on new results, such as the complete 2026/27 season | 6, 8 |
+| 25 | "Both teams to score" is predicted no better than by the reference | Say so where the market is shown | 5 |
+| 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout | 8 |
+| 27 | Tuned Elo is too confident for favourites | Calibration fitting | 6 |
+| 28 | Tuning gained only 0.002 to 0.003 on the holdout, which is not a clear improvement | Do not claim that tuning improved the models | 4 |
 
 ## Open decisions for the owner
 
-1. Promoted-team initialisation, including whether strategy 1 needs second-tier data. Postponed by the owner to Phase 4.
-2. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until after Phase 3. No code of Phase 3 uses them.
+1. Which model should be the main one in Phase 5? Recommended: Dixon-Coles. It is as good as the others on 1X2 and covers all markets.
+2. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Phase 4, run on 2026-12-24
+
+| Check | Result |
+|---|---|
+| `pytest` | 403 passed, 1 deprecation warning (issue 15) |
+| Deliberate mistakes put into copies of the code | 17 of 17 found by the tests |
+| Real 2023/24 data with random future results, every fourth match day | No prediction changed |
+| Sum of probabilities, all holdout matches and models | Exact to 1e-15 |
+| Versions 1.0.0 on 2023/24 | Same Log Loss as the separate script of Phase 3 |
+| Holdout evaluation, run twice | Identical |
+
+1X2 Log Loss, lower is better. The full results are in `docs/EVALUATION.md`.
+
+| Model | Validation, 760 matches | Holdout, 1,520 matches |
+|---|---|---|
+| Reference | 1.0649 | 1.0716 |
+| Elo 1.0.0 / 1.1.0 | 0.9556 / 0.9406 | 0.9964 / 0.9937 |
+| Poisson 1.0.0 / 1.1.0 | 0.9510 / 0.9427 | 0.9944 / 0.9923 |
+| Dixon-Coles 1.0.0 / 1.1.0 | 0.9511 / 0.9422 | 0.9940 / 0.9921 |
+
+All models are clearly better than the reference. The differences between the three models, and between their two versions, are not clear on the holdout.
 
 ### Phase 3, run on 2026-12-24
 

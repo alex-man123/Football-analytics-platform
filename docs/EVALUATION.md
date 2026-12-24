@@ -94,4 +94,114 @@ The season was interrupted and finished without spectators. Without it, the pred
 
 ## Results on the holdout seasons
 
-Not evaluated yet when this version of the document was committed.
+1,520 matches of 2024/25 and 2025/26, evaluated on 2026-12-24. The settings were already public in commit `0bbb055`. Nothing was changed after these results were seen. A second run gave identical numbers.
+
+### 1X2
+
+| Model | Log Loss | Brier | ECE | Accuracy |
+|---|---|---|---|---|
+| Reference | 1.0716 | 0.6479 | 0.003 | 44.2% |
+| Elo 1.0.0 | 0.9964 | 0.5942 | 0.010 | 52.5% |
+| Elo 1.1.0 | 0.9937 | 0.5930 | 0.021 | 51.8% |
+| Poisson 1.0.0 | 0.9944 | 0.5928 | 0.019 | 51.8% |
+| Poisson 1.1.0 | 0.9923 | 0.5919 | 0.021 | 51.1% |
+| Dixon-Coles 1.0.0 | 0.9940 | 0.5926 | 0.021 | 51.6% |
+| Dixon-Coles 1.1.0 | 0.9921 | 0.5917 | 0.020 | 51.1% |
+
+The low calibration error of the reference is not a strength. It gives every match nearly the same probabilities, so it is right on average and useless for a single match.
+
+Log Loss by league and season:
+
+| Model | La Liga 2024/25 | La Liga 2025/26 | Premier League 2024/25 | Premier League 2025/26 |
+|---|---|---|---|---|
+| Reference | 1.0717 | 1.0502 | 1.0799 | 1.0845 |
+| Elo 1.1.0 | 0.9694 | 0.9798 | 0.9910 | 1.0346 |
+| Poisson 1.1.0 | 0.9724 | 0.9783 | 0.9891 | 1.0295 |
+| Dixon-Coles 1.1.0 | 0.9724 | 0.9789 | 0.9891 | 1.0281 |
+
+Differences in Log Loss. Negative means that the first model is better.
+
+| Comparison | Difference | Verdict |
+|---|---|---|
+| Dixon-Coles - reference | -0.079 [-0.098, -0.061] | clear |
+| Poisson - reference | -0.079 [-0.097, -0.060] | clear |
+| Elo - reference | -0.078 [-0.100, -0.055] | clear |
+| Dixon-Coles - Poisson | -0.0002 [-0.0010, +0.0005] | not clear |
+| Dixon-Coles - Elo | -0.002 [-0.010, +0.007] | not clear |
+| Poisson - Elo | -0.001 [-0.010, +0.007] | not clear |
+| Dixon-Coles 1.1.0 - 1.0.0 | -0.002 [-0.006, +0.002] | not clear |
+| Poisson 1.1.0 - 1.0.0 | -0.002 [-0.006, +0.002] | not clear |
+| Elo 1.1.0 - 1.0.0 | -0.003 [-0.010, +0.004] | not clear |
+
+### Goals
+
+Log Loss, lower is better.
+
+| Model | Over/Under 2.5 | Both teams to score | Exact score |
+|---|---|---|---|
+| Reference | 0.6911 | 0.6891 | 2.9598 |
+| Poisson 1.1.0 | 0.6834 | 0.6900 | 2.8565 |
+| Dixon-Coles 1.1.0 | 0.6835 | 0.6898 | 2.8566 |
+
+Dixon-Coles against the reference: exact score -0.103 [-0.130, -0.077], clear; Over/Under 2.5 -0.008 [-0.018, +0.003], not clear; both teams to score +0.001 [-0.007, +0.009], not clear.
+
+Dixon-Coles expected 2.76 goals per match, and 2.75 were scored. Share of the low scores:
+
+| Score | Poisson | Dixon-Coles | Observed |
+|---|---|---|---|
+| 0-0 | 7.0% | 7.2% | 5.2% |
+| 1-0 | 9.8% | 9.6% | 9.7% |
+| 0-1 | 8.1% | 8.0% | 7.4% |
+| 1-1 | 10.9% | 11.1% | 13.6% |
+
+### Calibration of Dixon-Coles 1.1.0, 1X2
+
+| Group | Predicted | Observed | Predictions |
+|---|---|---|---|
+| 0-10% | 7.6% | 6.3% | 111 |
+| 10-20% | 16.2% | 14.4% | 616 |
+| 20-30% | 25.1% | 26.7% | 1,770 |
+| 30-40% | 34.4% | 32.3% | 772 |
+| 40-50% | 44.6% | 45.5% | 554 |
+| 50-60% | 54.6% | 50.3% | 370 |
+| 60-70% | 64.4% | 64.6% | 229 |
+| 70-80% | 74.9% | 83.5% | 109 |
+| 80-90% | 83.9% | 86.2% | 29 |
+
+### Promoted teams and cold starts
+
+On the 432 matches with a promoted team, the Log Loss of Elo fell from 0.931 to 0.915: -0.017 [-0.034, +0.001]. This is almost clear, and agrees with the validation season. It includes the effect of all tuned settings, not only of the promoted-team strategy. For the goal models the change is small and not clear.
+
+In the 87 matches where a team had fewer than 8 recent matches, Dixon-Coles had a Log Loss of 0.920, and the reference 1.070. So these predictions are useful, but 87 matches are too few for a precise measure.
+
+## What the results mean
+
+1. All three models know something real about the teams. They beat the reference clearly on 1X2 and exact scores, in both leagues and all seasons.
+2. The three models are equally good on 1X2. The data does not name a winner.
+3. The Dixon-Coles correction changes almost nothing in these leagues. Rho stayed between -0.05 and +0.05 in 2023/24.
+4. Tuning helped less than validation suggested: 0.002 to 0.003 instead of 0.008 to 0.015, and the gain is not clear. This is the usual optimism of choosing on one season, and the reason for keeping a holdout.
+5. For "both teams to score", no model is better than the reference. Do not present this market as informative.
+
+## Limitations
+
+- The holdout has now been seen. A model designed after reading these results can no longer be tested on it without bias. A fair test of new models needs new results, for example 2026/27 when it is complete.
+- Settings were chosen on one validation season, and 18 promotions are too few to compare strategies for promoted teams.
+- 0-0 is predicted too often and 1-1 too rarely, and both differences are clear. The correction uses a single number for both, so it cannot fix them at the same time.
+- Tuned Elo is too confident: results that got 60-70% happened in 59.7% of the cases, and those with 70-80% in 69.9%. Goal models are too careful in the 70-80% group. Fitting the calibration belongs to Phase 6.
+- The tuned models never had a draw as the most likely result, so recall for draws is 0. The probability itself is reasonable: 24% on average, and 25.5% of the matches were draws. Use the probabilities, not the favourite.
+- Only league results are used: no injuries, line-ups, transfers, cups or odds. Nothing here says anything about betting.
+- The intervals treat matches as independent. Intervals calculated by match day instead give the same conclusions against the reference.
+- The football-data.org integration has not been tested with the real API, and 2026/27 is incomplete. Neither affects this evaluation, but both affect current predictions.
+
+## Run it again
+
+From `backend`, with the data imported:
+
+| Command | What it does | Time |
+|---|---|---|
+| `.venv\Scripts\python -m app.evaluation compare holdout` | All tables of the holdout | about 10 seconds |
+| `.venv\Scripts\python -m app.evaluation compare validation` | The same for 2023/24 | about 10 seconds |
+| `.venv\Scripts\python -m app.evaluation promoted` | Strategies for promoted teams | about 20 seconds |
+| `.venv\Scripts\python -m app.evaluation tune elo` | Search for settings, also `poisson` and `dixon-coles` | one to two minutes |
+
+Add `--save` to a comparison to store its metrics in `evaluation_results`. Saving again replaces the earlier rows of the same model version and split.
