@@ -1,14 +1,26 @@
 # Project Progress
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Current phase
 
-**Phase 4 — Dixon-Coles and backtesting**
+**Phase 5 — REST API and frontend MVP**
 
-Status: **work finished, awaiting the owner's approval**
+Status: **in progress**, on the branch `phase-5-api-frontend`
 
-Next approved task: **none**. Phase 5 has not been approved.
+Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts only when the previous one meets its acceptance criteria. Phase 6 has not been approved.
+
+| Step | Status |
+|---|---|
+| 5.0 — Synchronise | Finished |
+| 5.1 — API foundation | Implemented, waiting for the owner's review |
+| 5.2 — Matches and quality | Not started |
+| 5.3 — Predictions and models | Not started |
+| 5.4 — Backtesting API | Not started |
+| 5.5 — Frontend foundation | Not started |
+| 5.6 — Fixtures and Match Analysis | Not started |
+| 5.7 — Predictions and Dashboard | Not started |
+| 5.8 — End to end and closing | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -20,13 +32,18 @@ Next approved task: **none**. Phase 5 has not been approved.
 | 1 — Foundation and database | v1.0 | Approved 2026-12-24 |
 | 2 — Data import and entity resolution | v1.0 | Approved 2026-12-24, with one open criterion |
 | 3 — Feature engineering and baseline models | v1.0 | Approved 2026-12-24 |
-| 4 — Dixon-Coles and backtesting | v1.0 | Awaiting approval |
-| 5 — REST API and frontend MVP | v1.0 | Not started |
+| 4 — Dixon-Coles and backtesting | v1.0 | Approved 2026-12-25 |
+| 5 — REST API and frontend MVP | v1.0 | In progress |
 | 6 — Calibration and Monte Carlo | v1.1 | Not started |
 | 7 — AI Research Agent | v1.1 | Not started |
 | 8 — Advanced models and Post-MVP | v2.0 | Not started |
 
 ## Completed tasks
+
+### Phase 5
+
+- [x] 5.0: Phase 4 is in `main` through pull request #2; local `main` updated, branch created, documents corrected
+- [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`
 
 ### Phase 4
 
@@ -88,7 +105,8 @@ Next approved task: **none**. Phase 5 has not been approved.
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Owner reviews and approves Phase 4
+- [ ] Phase 5, steps 5.2 to 5.8
+- [ ] Evaluate Over/Under 0.5, 1.5 and 3.5 with the frozen models (step 5.3)
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
 ## Phase 0 audit findings
@@ -172,6 +190,23 @@ State of the repository and computer before Phase 1.
 | 2026-12-24 | Season 2019/20 stays in the training data | Without it, the predictions for 2021/22 are clearly worse |
 | 2026-12-24 | Predictions made while results are missing get low confidence | They must not look up to date |
 | 2026-12-24 | No scikit-learn: the metrics are a few lines of NumPy, tested against calculations by hand | No new dependency |
+| 2026-12-25 | Owner: Phase 4 is approved; pull request #2 stays merged | Its implementation changes only for a justified technical reason |
+| 2026-12-25 | Owner: the plan of Phase 5 is approved, steps 5.0 to 5.8 | `PHASE_5_PLAN.md` |
+| 2026-12-25 | Owner: Dixon-Coles 1.1.0 is the main model; Poisson and Elo stay available for comparison | It covers all markets. It is not clearly better than Poisson |
+| 2026-12-25 | Owner: `react-router`, Vitest, Testing Library, jsdom, Playwright and `openapi-typescript` may be added | Each one is installed only in the step that needs it |
+| 2026-12-25 | Owner: new table `backtest_runs` with the state and results of each run | A run must survive a restart |
+| 2026-12-25 | Owner: outdated predictions are shown with a visible label | They must never be confused with current ones |
+| 2026-12-25 | Owner: evaluate Over/Under 0.5, 1.5 and 3.5 too | The interface shows them, so their quality must be known |
+| 2026-12-25 | Owner: the original prompt is not published | The repository is public. `PROJECT_SPEC.md` holds all its requirements |
+| 2026-12-25 | Owner: no commit or push before the changes and check results are presented | The owner reviews every step |
+| 2026-12-25 | Owner: the football-data.org key is added at the end of development; `.env` is not opened or changed | The application must work without the key |
+| 2026-12-25 | Freshness is calculated at each request, for each league | Data becomes outdated just because time passes |
+| 2026-12-25 | A result counts as missing 24 hours after kick-off, or one day later if only the date is known. The warnings of the predictions stay stricter and count from kick-off | Providers need time to publish a result |
+| 2026-12-25 | Without planned matches, the last import must be at most 7 days old | Otherwise a new season that was never imported would look complete |
+| 2026-12-25 | `/leagues` and `/seasons` are plain lists; only `/teams` has pages | They are short, and a hidden second page could be missed |
+| 2026-12-25 | Unknown query parameters are refused | A misspelled filter would otherwise return unfiltered data |
+| 2026-12-25 | PostgreSQL itself refuses changes during GET requests | The rule does not depend on careful programming |
+| 2026-12-25 | Database errors are logged with their type, SQLSTATE and endpoint, and unexpected ones also with the place in the code. The message is never logged. Settings errors do not show values | The cause can be found, but the full messages can contain connection details and secrets |
 
 ## Known issues and risks
 
@@ -183,7 +218,7 @@ State of the repository and computer before Phase 1.
 | 4 | Team names differ between seasons of the same provider | **Resolved:** `teams.json` and `team_external_mappings` | 2 |
 | 5 | OpenFootball has no match IDs or team IDs | **Resolved:** key built from competition, season and team names | 2 |
 | 6 | OpenFootball times have no time zone, but storage must be UTC | **Resolved:** times are local; confirmed against an independent source | 2 |
-| 7 | OpenFootball lags on 2026/27 results | **Open:** 213 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
+| 7 | OpenFootball lags on 2026/27 results | **Open:** 211 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
 | 8 | Elo alone gives no goals, exact scores or Over/Under, and needs a rule for draws | **Resolved:** Elo gives only 1X2; the draw method is in spec §8.2 | 3 |
 | 9 | Promoted-team strategy 1 needs second-tier results, which are outside the initial competitions | Not evaluated; the other four strategies were | 4 |
 | 10 | Validation holds one season, so only 6 promoted teams, for comparing 5 strategies | **Accepted:** intervals are reported, and two more seasons were added for comparison | 4 |
@@ -202,16 +237,28 @@ State of the repository and computer before Phase 1.
 | 23 | Predictions for 2026/27 use results only up to 2026-09-20, because newer ones are missing | Every prediction carries a warning; solved by the football-data.org import | 2 |
 | 24 | The holdout has been seen, so it can no longer judge new models without bias | Test new models on new results, such as the complete 2026/27 season | 6, 8 |
 | 25 | "Both teams to score" is predicted no better than by the reference | Say so where the market is shown | 5 |
-| 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout | 8 |
+| 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout. On the holdout, the difference comes mainly from La Liga: 0-0 was predicted at 8.5% and seen in 4.7%, 1-1 at 11.4% and 15.1% | 8 |
 | 27 | Tuned Elo is too confident for favourites | Calibration fitting | 6 |
 | 28 | Tuning gained only 0.002 to 0.003 on the holdout, which is not a clear improvement | Do not claim that tuning improved the models | 4 |
+| 29 | Only the 2.5 goal line was evaluated, although four lines are predicted | Evaluate the others in step 5.3 | 5 |
+| 30 | The intervals of the model comparison are printed, but not saved | Save them in step 5.3, so the interface can show the verdicts | 5 |
+| 31 | `model_versions.training_info` is empty, although spec §10.6 asks for training information. The method and first training season are saved with each evaluation | Fill it in step 5.3 | 5 |
 
 ## Open decisions for the owner
 
-1. Which model should be the main one in Phase 5? Recommended: Dixon-Coles. It is as good as the others on 1X2 and covers all markets.
-2. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
+1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.1, run on 2026-12-25
+
+| Check | Result |
+|---|---|
+| `pytest` | 483 passed, of which 80 new; 1 deprecation warning (issue 15) |
+| Deliberate mistakes put into copies of the code | 20 of 20 found by the tests |
+| Real server on the real database | Latest result 2026-09-20; 110 missing results in the Premier League and 101 in La Liga, the same as a separate SQL query |
+| Real server without a database | `503` at every endpoint, no connection details in the answers or in the log |
+| `npm run build`, `alembic check` | Passed; no migration needed |
 
 ### Phase 4, run on 2026-12-24
 

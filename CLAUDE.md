@@ -8,14 +8,15 @@ Local, modular, testable platform for football match analysis and prediction (Pr
 
 ## Current phase
 
-**Phase 4 — Dixon-Coles and backtesting: awaiting the owner's approval.**
-Phases 0 to 3 are approved. Do not start Phase 5 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
+**Phase 5 — REST API and frontend MVP: in progress.** Follow the steps of `docs/PHASE_5_PLAN.md` in order.
+Phases 0 to 4 are approved. Do not start Phase 6 until the owner approves it explicitly. Live status: `docs/PROGRESS.md`.
 
 ## Documentation
 
 - `docs/PROJECT_SPEC.md` — authoritative requirements. Read the sections relevant to the task.
 - `docs/PROGRESS.md` — phase status, decisions, known issues, next approved task.
 - `docs/EVALUATION.md` — how the models were tuned and measured, results and limitations.
+- `docs/PHASE_5_PLAN.md` — approved plan of Phase 5, with acceptance criteria for each step.
 
 ## Session workflow
 
@@ -29,6 +30,8 @@ Phases 0 to 3 are approved. Do not start Phase 5 until the owner approves it exp
 ## Git
 
 - One branch for each phase, for example `phase-3-features-models`. Keep the branches after merging.
+- Before each commit or push, show the owner the changes and the check results, and wait for their answer.
+- Do not start a step of a phase before the previous one meets its acceptance criteria.
 - Merge into `main` only after the owner approves the phase. The owner may merge through a GitHub pull request, so fetch first. Never rewrite published history.
 - The repository is public. Commit with the GitHub `noreply` address of the first commit, never with a personal address.
 
@@ -51,7 +54,7 @@ No other framework or dependency without a clear justification and the owner's a
 
 ## Repository structure
 
-- `backend/app/` — `api` (routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
+- `backend/app/` — `api` (routes, error answers), `services` (queries and rules behind the routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
 - `backend/app/data/` — `providers/` (one file per provider), `teams.json` (reviewed team names and IDs), `catalog.py`, `importer.py`, `resolution.py` (priority policy), `quality.py`
 - `backend/app/features/` — `matches.py` (which results are known), `elo.py`, `team_form.py`, `season_table.py`
 - `backend/app/predictions/` — `score_matrix.py`, `markets.py`, `poisson.py`, `low_scores.py` and `dixon_coles.py`, `elo.py`, `reference.py`, `tuned.py` (frozen settings), `service.py`
@@ -62,7 +65,7 @@ No other framework or dependency without a clear justification and the owner's a
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
-Planned in `backend/app/`, created only when needed (spec §20): `services`, `agents`.
+Planned in `backend/app/`, created only when needed (spec §20): `agents`.
 
 ## Commands
 
@@ -112,7 +115,8 @@ AI agent:
 Code and tests:
 - Type hints, Pydantic validation, clear error handling.
 - Write tests alongside the code. Mock all external APIs; tests never touch live services.
-- Secrets only in environment variables. Never commit `.env`.
+- Secrets only in environment variables. Never commit `.env`, open it, or change its values. The owner adds the API keys.
+- The original prompt is not published. `docs/PROJECT_SPEC.md` holds all its requirements.
 
 ## Environment notes
 

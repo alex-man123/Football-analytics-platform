@@ -12,7 +12,11 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 class Settings(BaseSettings):
     # The .env file is shared with Docker Compose, so unknown keys are ignored.
-    model_config = SettingsConfigDict(env_file=REPOSITORY_ROOT / ".env", extra="ignore")
+    # Without hide_input_in_errors, a message about one wrong setting would show the
+    # others too, passwords and keys included.
+    model_config = SettingsConfigDict(
+        env_file=REPOSITORY_ROOT / ".env", extra="ignore", hide_input_in_errors=True
+    )
 
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5433

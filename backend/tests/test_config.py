@@ -1,3 +1,6 @@
+import pytest
+from pydantic import ValidationError
+
 from app.core.config import Settings
 
 PASSWORD = "p@ss/w:rd%"
@@ -38,3 +41,19 @@ def test_empty_api_key_counts_as_missing() -> None:
     )
 
     assert settings.football_data_api_key is None
+
+
+def test_settings_error_does_not_show_other_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The name of the missing setting is enough. The error may end up in a log."""
+    monkeypatch.delenv("POSTGRES_DB", raising=False)
+    with pytest.raises(ValidationError) as error:
+        Settings(
+            _env_file=None,
+            postgres_user="user",
+            postgres_password=PASSWORD,
+            football_data_api_key="invented-key",
+        )
+
+    assert "postgres_db" in str(error.value)
+    assert PASSWORD not in str(error.value)
+    assert "invented-key" not in str(error.value)
