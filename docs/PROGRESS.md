@@ -13,7 +13,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | Step | Status |
 |---|---|
 | 5.0 — Synchronise | Finished |
-| 5.1 — API foundation | Not started |
+| 5.1 — API foundation | Implemented, waiting for the owner's review |
 | 5.2 — Matches and quality | Not started |
 | 5.3 — Predictions and models | Not started |
 | 5.4 — Backtesting API | Not started |
@@ -43,6 +43,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 ### Phase 5
 
 - [x] 5.0: Phase 4 is in `main` through pull request #2; local `main` updated, branch created, documents corrected
+- [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`
 
 ### Phase 4
 
@@ -104,7 +105,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.1 to 5.8
+- [ ] Phase 5, steps 5.2 to 5.8
 - [ ] Evaluate Over/Under 0.5, 1.5 and 3.5 with the frozen models (step 5.3)
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
@@ -199,6 +200,13 @@ State of the repository and computer before Phase 1.
 | 2026-12-25 | Owner: the original prompt is not published | The repository is public. `PROJECT_SPEC.md` holds all its requirements |
 | 2026-12-25 | Owner: no commit or push before the changes and check results are presented | The owner reviews every step |
 | 2026-12-25 | Owner: the football-data.org key is added at the end of development; `.env` is not opened or changed | The application must work without the key |
+| 2026-12-25 | Freshness is calculated at each request, for each league | Data becomes outdated just because time passes |
+| 2026-12-25 | A result counts as missing 24 hours after kick-off, or one day later if only the date is known. The warnings of the predictions stay stricter and count from kick-off | Providers need time to publish a result |
+| 2026-12-25 | Without planned matches, the last import must be at most 7 days old | Otherwise a new season that was never imported would look complete |
+| 2026-12-25 | `/leagues` and `/seasons` are plain lists; only `/teams` has pages | They are short, and a hidden second page could be missed |
+| 2026-12-25 | Unknown query parameters are refused | A misspelled filter would otherwise return unfiltered data |
+| 2026-12-25 | PostgreSQL itself refuses changes during GET requests | The rule does not depend on careful programming |
+| 2026-12-25 | Database errors are logged with their type, SQLSTATE and endpoint, and unexpected ones also with the place in the code. The message is never logged. Settings errors do not show values | The cause can be found, but the full messages can contain connection details and secrets |
 
 ## Known issues and risks
 
@@ -210,7 +218,7 @@ State of the repository and computer before Phase 1.
 | 4 | Team names differ between seasons of the same provider | **Resolved:** `teams.json` and `team_external_mappings` | 2 |
 | 5 | OpenFootball has no match IDs or team IDs | **Resolved:** key built from competition, season and team names | 2 |
 | 6 | OpenFootball times have no time zone, but storage must be UTC | **Resolved:** times are local; confirmed against an independent source | 2 |
-| 7 | OpenFootball lags on 2026/27 results | **Open:** 213 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
+| 7 | OpenFootball lags on 2026/27 results | **Open:** 211 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
 | 8 | Elo alone gives no goals, exact scores or Over/Under, and needs a rule for draws | **Resolved:** Elo gives only 1X2; the draw method is in spec §8.2 | 3 |
 | 9 | Promoted-team strategy 1 needs second-tier results, which are outside the initial competitions | Not evaluated; the other four strategies were | 4 |
 | 10 | Validation holds one season, so only 6 promoted teams, for comparing 5 strategies | **Accepted:** intervals are reported, and two more seasons were added for comparison | 4 |
@@ -241,6 +249,16 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.1, run on 2026-12-25
+
+| Check | Result |
+|---|---|
+| `pytest` | 483 passed, of which 80 new; 1 deprecation warning (issue 15) |
+| Deliberate mistakes put into copies of the code | 20 of 20 found by the tests |
+| Real server on the real database | Latest result 2026-09-20; 110 missing results in the Premier League and 101 in La Liga, the same as a separate SQL query |
+| Real server without a database | `503` at every endpoint, no connection details in the answers or in the log |
+| `npm run build`, `alembic check` | Passed; no migration needed |
 
 ### Phase 4, run on 2026-12-24
 

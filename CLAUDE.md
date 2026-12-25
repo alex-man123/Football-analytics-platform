@@ -54,7 +54,7 @@ No other framework or dependency without a clear justification and the owner's a
 
 ## Repository structure
 
-- `backend/app/` — `api` (routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
+- `backend/app/` — `api` (routes, error answers), `services` (queries and rules behind the routes), `core` (settings), `db` (engine, column types), `models` (tables), `schemas` (API contracts), `main.py`
 - `backend/app/data/` — `providers/` (one file per provider), `teams.json` (reviewed team names and IDs), `catalog.py`, `importer.py`, `resolution.py` (priority policy), `quality.py`
 - `backend/app/features/` — `matches.py` (which results are known), `elo.py`, `team_form.py`, `season_table.py`
 - `backend/app/predictions/` — `score_matrix.py`, `markets.py`, `poisson.py`, `low_scores.py` and `dixon_coles.py`, `elo.py`, `reference.py`, `tuned.py` (frozen settings), `service.py`
@@ -65,7 +65,7 @@ No other framework or dependency without a clear justification and the owner's a
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
-Planned in `backend/app/`, created only when needed (spec §20): `services`, `agents`.
+Planned in `backend/app/`, created only when needed (spec §20): `agents`.
 
 ## Commands
 

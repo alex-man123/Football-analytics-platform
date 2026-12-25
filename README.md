@@ -9,6 +9,7 @@ A local platform for analysing and predicting football matches, starting with th
 Available now:
 
 - FastAPI backend with a health endpoint that also checks the database
+- API for leagues, seasons and teams, which also says whether the data of each league is up to date
 - PostgreSQL schema for leagues, seasons, teams, matches, predictions and evaluation results
 - Import of Premier League and La Liga matches since 2019/20, from OpenFootball
 - Import of current fixtures and results from football-data.org (needs a free API key; not yet tried with real data)
@@ -29,6 +30,7 @@ Browser ──> Vite + React (5173) ── /api ──> FastAPI (8000) ──> P
 ```
 
 - `backend/app/` — API, configuration, database models
+- `backend/app/services/` — database queries and rules behind the API
 - `backend/app/data/` — data providers, team catalog, import and quality report
 - `backend/app/features/` — statistics calculated from past results
 - `backend/app/predictions/` — score matrix, market probabilities and prediction models
@@ -219,6 +221,26 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 | Endpoint | Description |
 |---|---|
 | `GET /api/v1/health` | `200` when the API and database work, `503` when the database is unavailable |
+| `GET /api/v1/leagues` | Leagues, and whether their data is up to date |
+| `GET /api/v1/seasons?league=` | Seasons, from the newest, with the current one marked |
+| `GET /api/v1/teams?league=&season=&search=&limit=&offset=` | Teams in alphabetical order, in pages. `season` is the starting year: `2026` for 2026/27 |
+
+A page has at most 100 items (20 by default) and also gives the total number.
+
+The data of a league is `outdated` when a result is still missing 24 hours after kick-off, when no result is known, or when no match is planned and nothing was imported in the last 7 days.
+
+All errors have the same shape, except the answer of `/health`:
+
+```json
+{"error": {"code": "league_not_found", "message": "There is no league with the code serie-a", "details": []}}
+```
+
+| Status | Meaning |
+|---|---|
+| `404` | The address, league or season does not exist |
+| `422` | A parameter is invalid or misspelled; `details` names each one |
+| `500` | Unexpected error |
+| `503` | The database is unavailable |
 
 ## Data sources
 
