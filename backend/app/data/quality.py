@@ -21,6 +21,7 @@ from app.models import (
 
 
 class MatchConflict(BaseModel):
+    match_id: int
     home_team: str
     away_team: str
     decisions: list[dict[str, Any]]
@@ -28,6 +29,7 @@ class MatchConflict(BaseModel):
 
 class SeasonQuality(BaseModel):
     league: str
+    league_code: str
     season: str
     teams: int
     # In a league each team hosts every other team once.
@@ -49,12 +51,14 @@ class SeasonQuality(BaseModel):
 
 def build_quality_report(session: Session, now: datetime) -> list[SeasonQuality]:
     rows = session.execute(
-        select(Season, League.name).join(League).order_by(League.name, Season.label)
+        select(Season, League).join(League).order_by(League.name, Season.label)
     )
     return [describe_season(session, season, league, now) for season, league in rows]
 
 
-def describe_season(session: Session, season: Season, league: str, now: datetime) -> SeasonQuality:
+def describe_season(
+    session: Session, season: Season, league: League, now: datetime
+) -> SeasonQuality:
     home, away = aliased(Team), aliased(Team)
     rows = session.execute(
         select(Match, home.name, away.name)
@@ -79,7 +83,8 @@ def describe_season(session: Session, season: Season, league: str, now: datetime
     issues = [issue for record, _ in records for issue in record.issues]
 
     return SeasonQuality(
-        league=league,
+        league=league.name,
+        league_code=league.code,
         season=season.label,
         teams=len(teams),
         expected_matches=len(teams) * (len(teams) - 1),
@@ -98,7 +103,12 @@ def describe_season(session: Session, season: Season, league: str, now: datetime
         issues=dict(Counter(issue["code"] for issue in issues)),
         issue_details=sorted({f"{issue['code']}: {issue['detail']}" for issue in issues}),
         conflicts=[
-            MatchConflict(home_team=home_name, away_team=away_name, decisions=match.resolution or [])
+            MatchConflict(
+                match_id=match.id,
+                home_team=home_name,
+                away_team=away_name,
+                decisions=match.resolution or [],
+            )
             for match, home_name, away_name in rows
             if match.validation_status is ValidationStatus.CONFLICT
         ],

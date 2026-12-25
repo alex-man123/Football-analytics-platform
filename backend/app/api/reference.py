@@ -1,8 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import Now, ReadSession
+from app.api.dependencies import Now, ReadSession, refuse_parameters
 from app.api.errors import INVALID, NOT_FOUND, UNAVAILABLE
 from app.schemas.common import Page
 from app.schemas.reference import LeagueItem, SeasonItem, SeasonQuery, TeamItem, TeamQuery
@@ -11,7 +11,7 @@ from app.services import reference
 router = APIRouter(tags=["reference"], responses=UNAVAILABLE)
 
 
-@router.get("/leagues")
+@router.get("/leagues", responses=INVALID, dependencies=[Depends(refuse_parameters)])
 def read_leagues(session: ReadSession, now: Now) -> list[LeagueItem]:
     """All leagues, and whether their data is up to date."""
     return reference.list_leagues(session, now)

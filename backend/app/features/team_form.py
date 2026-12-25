@@ -1,10 +1,14 @@
 """Features of each match, calculated only from results known before its kick-off."""
 
+from dataclasses import dataclass
+from datetime import datetime
+
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, PositiveInt
 
 from app.features.elo import EloSettings, replay
+from app.features.matches import known_matches
 
 STATISTICS = ["wins", "draws", "losses", "points", "goals_for", "goals_against", "goal_difference"]
 
@@ -61,6 +65,38 @@ def build_features(
     )
 
 
+@dataclass(frozen=True)
+class TeamForm:
+    """The last known matches of one team, from the oldest, as rows of the team log."""
+
+    overall: pd.DataFrame
+    home: pd.DataFrame
+    away: pd.DataFrame
+    relevant_matches: int
+    cold_start: bool
+
+
+def describe_form(
+    results: pd.DataFrame,
+    team_id: int,
+    cutoff: datetime,
+    settings: FeatureSettings | None = None,
+) -> TeamForm:
+    """Form of one team at a moment. It uses the same matches as build_features."""
+    settings = settings or FeatureSettings()
+    log = make_team_log(known_matches(results, cutoff))
+    log = log[log["team_id"] == team_id]
+    moment = to_numpy_time(pd.Series([cutoff]))
+    relevant = int(count_recent(log, np.array([team_id]), moment, settings.relevant_days)[0])
+    return TeamForm(
+        overall=log.tail(settings.form_matches),
+        home=log[log["venue"] == "home"].tail(settings.venue_matches),
+        away=log[log["venue"] == "away"].tail(settings.venue_matches),
+        relevant_matches=relevant,
+        cold_start=relevant < settings.minimum_matches,
+    )
+
+
 def make_team_log(results: pd.DataFrame) -> pd.DataFrame:
     """Two rows for each match, one from the point of view of each team."""
     sides = []
@@ -71,6 +107,7 @@ def make_team_log(results: pd.DataFrame) -> pd.DataFrame:
         sides.append(
             pd.DataFrame(
                 {
+                    "match_id": results["match_id"].to_numpy(),
                     "team_id": results[f"{side}_team_id"].to_numpy(),
                     "venue": side,
                     "available_at": to_numpy_time(results["available_at"]),

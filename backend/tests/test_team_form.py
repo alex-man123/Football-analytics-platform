@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from app.features.matches import known_matches, make_matches
-from app.features.team_form import FeatureSettings, build_features
+from app.features.team_form import STATISTICS, FeatureSettings, build_features, describe_form
 from tests.league import START, change_unknown_results, make_league
 
 
@@ -123,3 +123,22 @@ def test_known_results_do_change_the_features() -> None:
     changed = change_unknown_results(matches, START)
 
     assert not build_features(target, matches).equals(build_features(target, changed))
+
+
+def test_form_of_a_team_equals_the_features_of_the_match() -> None:
+    """The form shown to people must be the one that the features contain."""
+    matches = make_league(seasons=2)
+    features = build_features(matches, matches)
+
+    for match, row in zip(matches.itertuples(), features.itertuples(), strict=True):
+        for side in ("home", "away"):
+            team_id = getattr(match, f"{side}_team_id")
+            form = describe_form(matches, team_id, match.kickoff_at.to_pydatetime())
+            for name in STATISTICS:
+                expected = getattr(row, f"{side}_form_{name}")
+                assert form.overall[name].mean() == pytest.approx(expected, nan_ok=True)
+            for name in ("points", "goals_for", "goals_against"):
+                expected = getattr(row, f"{side}_venue_{name}")
+                assert getattr(form, side)[name].mean() == pytest.approx(expected, nan_ok=True)
+            assert form.relevant_matches == getattr(row, f"{side}_relevant_matches")
+            assert form.cold_start == getattr(row, f"{side}_cold_start")

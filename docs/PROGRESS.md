@@ -13,8 +13,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | Step | Status |
 |---|---|
 | 5.0 — Synchronise | Finished |
-| 5.1 — API foundation | Implemented, waiting for the owner's review |
-| 5.2 — Matches and quality | Not started |
+| 5.1 — API foundation | Finished |
+| 5.2 — Matches and quality | Implemented, waiting for the owner's review |
 | 5.3 — Predictions and models | Not started |
 | 5.4 — Backtesting API | Not started |
 | 5.5 — Frontend foundation | Not started |
@@ -43,7 +43,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 ### Phase 5
 
 - [x] 5.0: Phase 4 is in `main` through pull request #2; local `main` updated, branch created, documents corrected
-- [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`
+- [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`. The owner merged steps 5.0 and 5.1 into `main` through pull request #3
+- [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`
 
 ### Phase 4
 
@@ -105,7 +106,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.2 to 5.8
+- [ ] Phase 5, steps 5.3 to 5.8
+- [ ] **Required in step 5.3:** predictions must get a warning and low confidence when results of the league are in conflict (issue 34). Step 5.3 is not finished without this
 - [ ] Evaluate Over/Under 0.5, 1.5 and 3.5 with the frozen models (step 5.3)
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
@@ -207,6 +209,15 @@ State of the repository and computer before Phase 1.
 | 2026-12-25 | Unknown query parameters are refused | A misspelled filter would otherwise return unfiltered data |
 | 2026-12-25 | PostgreSQL itself refuses changes during GET requests | The rule does not depend on careful programming |
 | 2026-12-25 | Database errors are logged with their type, SQLSTATE and endpoint, and unexpected ones also with the place in the code. The message is never logged. Settings errors do not show values | The cause can be found, but the full messages can contain connection details and secrets |
+| 2026-12-25 | A scheduled match whose kick-off has passed has the state `awaiting_result` in the API | It must not look like a future match |
+| 2026-12-25 | A match of today without a confirmed time is not listed as upcoming | It may have started. The predictions follow the same rule |
+| 2026-12-25 | The form in the API uses the same past results, windows and cold-start rule as the features of the models | People must not see other numbers than the models |
+| 2026-12-25 | The form also says how many results of the team are missing | An old form must not look up to date |
+| 2026-12-25 | A score in conflict is shown together with the conflict and all reported values, but not used in the form | Conflicts are never hidden, and never counted as verified |
+| 2026-12-25 | `/data-quality` uses the report of the command line. The API may load `app.data`, but not the providers or the importer. The calculations still may not load `app.data` at all | One source for the numbers, and no network code in the API |
+| 2026-12-25 | Owner: the states of a provider are `not_configured`, `never_imported` and `imported` | They say only what is known. The earlier `ready` suggested that a refused key works |
+| 2026-12-25 | An API key made only of spaces counts as missing | It can never work |
+| 2026-12-25 | Endpoints without parameters refuse unknown ones too, except `/health`, which stays unchanged | The same rule everywhere |
 
 ## Known issues and risks
 
@@ -243,12 +254,32 @@ State of the repository and computer before Phase 1.
 | 29 | Only the 2.5 goal line was evaluated, although four lines are predicted | Evaluate the others in step 5.3 | 5 |
 | 30 | The intervals of the model comparison are printed, but not saved | Save them in step 5.3, so the interface can show the verdicts | 5 |
 | 31 | `model_versions.training_info` is empty, although spec §10.6 asks for training information. The method and first training season are saved with each evaluation | Fill it in step 5.3 | 5 |
+| 32 | On the day of a match without a confirmed time, the match is in neither the fixtures nor the missing results. It appears only on its own page, as `awaiting_result`, and in `overdue` | Accepted: only for matches without a time. Solved by the times from football-data.org | 5 |
+| 33 | Postponed and cancelled matches are not in `/fixtures` and are not counted separately in `/data-quality`. There are none today, because OpenFootball does not mark them | Review with the first real football-data.org import | 5 |
+| 34 | Predictions ignore results in conflict, but do not say so. `count_missing_results` counts only scheduled matches, so with conflicts alone a prediction keeps normal confidence, although the freshness of the league is `outdated`. Found in the review of step 5.2; there are no conflicts in the database today | **Required in step 5.3:** warning and low confidence, with a test | 5 |
+| 35 | Failed imports are not saved, so the API cannot say that the last import failed. It shows only the date of the last success | A new table would be needed; the owner decides | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.2, run on 2026-12-25
+
+| Check | Result |
+|---|---|
+| `pytest` | 592 passed, of which 109 new; 1 deprecation warning (issue 15) |
+| Deliberate mistakes put into copies of the code | 30 of 30 found by the tests |
+| Upcoming matches in the real database | 430, the same as a separate SQL query. None of the 211 started matches without a result is listed |
+| Form of all 61 teams, now and at 5 past moments each | 366 of 366 the same as a separate SQL query; no later result used |
+| Quality of all 16 seasons | The same as a separate SQL query |
+| Real server without a football-data.org key, with a blank one and with an invented one | Works; reports `not_configured`, `not_configured` and `never_imported`, and never shows the key |
+| Import refused (403), failed (500) or timed out, for both providers, on a copy of the database | Nothing saved; the state and the date of the last success do not change |
+| All later results replaced by 9-0, on a copy of the database: 11 moments, 61 teams | None of the 671 forms changed |
+| Features, predictions, validation results, quality report and answers of step 5.1, before and after this step | Identical |
+| Real server without a database | `503` at every endpoint |
+| `npm run build`, `alembic check` | Passed; no migration needed |
 
 ### Step 5.1, run on 2026-12-25
 

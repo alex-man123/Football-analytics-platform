@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     @field_validator("football_data_api_key", mode="before")
     @classmethod
     def empty_key_means_missing(cls, value: object) -> object:
-        return None if value == "" else value
+        return None if isinstance(value, str) and not value.strip() else value
 
     @property
     def database_url(self) -> URL:
