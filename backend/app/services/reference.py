@@ -54,10 +54,16 @@ def list_seasons(session: Session, league_code: str | None) -> list[SeasonItem]:
 
 def list_teams(session: Session, query: TeamQuery) -> Page[TeamItem]:
     teams = select(Team)
-    if query.league is not None:
-        require_league(session, query.league)
     if query.league is not None or query.season is not None:
-        teams = teams.where(Team.id.in_(teams_that_played(session, query.league, query.season)))
+        seasons = chosen_seasons(session, query.league, query.season)
+        # Teams with a match, played or scheduled, in these seasons.
+        teams = teams.where(
+            Team.id.in_(
+                select(Team.id)
+                .join(Match, or_(Match.home_team_id == Team.id, Match.away_team_id == Team.id))
+                .where(Match.season_id.in_(seasons))
+            )
+        )
     if query.search is not None:
         name = func.translate(func.lower(Team.name), ACCENTED, PLAIN)
         # autoescape: "%" and "_" are searched as ordinary characters.
@@ -75,20 +81,19 @@ def list_teams(session: Session, query: TeamQuery) -> Page[TeamItem]:
     )
 
 
-def teams_that_played(
+def chosen_seasons(
     session: Session, league_code: str | None, start_year: int | None
 ) -> Select[tuple[int]]:
-    """IDs of the teams with a match, played or scheduled, in the chosen seasons."""
+    """IDs of the seasons that match the filters. Unknown leagues and seasons are errors."""
     seasons = select(Season.id).join(League, Season.league_id == League.id)
     if league_code is not None:
+        require_league(session, league_code)
         seasons = seasons.where(League.code == league_code)
     if start_year is not None:
         seasons = seasons.where(Season.label.startswith(f"{start_year}/"))
         if session.scalar(seasons.limit(1)) is None:
             raise NotFoundError("season_not_found", f"There is no season starting in {start_year}")
-    return select(Team.id).join(
-        Match, or_(Match.home_team_id == Team.id, Match.away_team_id == Team.id)
-    ).where(Match.season_id.in_(seasons))
+    return seasons
 
 
 def require_league(session: Session, code: str) -> None:

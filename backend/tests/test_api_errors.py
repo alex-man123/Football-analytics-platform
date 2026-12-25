@@ -1,7 +1,10 @@
 """Every error has the same shape and shows nothing internal."""
 
 import logging
+import subprocess
+import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,7 +18,15 @@ from app.db.engine import build_engine, get_engine
 from app.main import app
 from app.schemas.common import ErrorResponse
 
-ENDPOINTS = ["leagues", "seasons", "teams"]
+ENDPOINTS = [
+    "leagues",
+    "seasons",
+    "teams",
+    "teams/1/form",
+    "fixtures",
+    "matches/1",
+    "data-quality",
+]
 
 
 @pytest.fixture
@@ -138,6 +149,17 @@ def test_unknown_address_and_wrong_method(client: TestClient) -> None:
         ErrorResponse.model_validate(response.json())
 
 
+@pytest.mark.parametrize("path", ENDPOINTS)
+def test_unknown_parameters_are_refused(client: TestClient, engine: Engine, path: str) -> None:
+    app.dependency_overrides[get_engine] = lambda: engine
+
+    response = client.get(f"/api/v1/{path}?leage=la-liga")
+
+    assert response.status_code == 422
+    details = response.json()["error"]["details"]
+    assert details == [{"field": "leage", "message": "Extra inputs are not permitted"}]
+
+
 def test_get_requests_cannot_change_the_database(engine: Engine) -> None:
     generator = get_read_session(engine)
     session = next(generator)
@@ -154,9 +176,13 @@ def test_errors_are_documented(client: TestClient) -> None:
     document = client.get("/openapi.json").json()
 
     for endpoint, expected in {
-        "leagues": {"200", "503"},
+        "leagues": {"200", "422", "503"},
         "seasons": {"200", "404", "422", "503"},
         "teams": {"200", "404", "422", "503"},
+        "teams/{team_id}/form": {"200", "404", "422", "503"},
+        "fixtures": {"200", "404", "422", "503"},
+        "matches/{match_id}": {"200", "404", "422", "503"},
+        "data-quality": {"200", "422", "503"},
     }.items():
         responses = document["paths"][f"/api/v1/{endpoint}"]["get"]["responses"]
         assert set(responses) == expected
@@ -165,3 +191,20 @@ def test_errors_are_documented(client: TestClient) -> None:
             assert schema == {"$ref": "#/components/schemas/ErrorResponse"}
     # The default error format of FastAPI is not used anywhere.
     assert "HTTPValidationError" not in document["components"]["schemas"]
+
+
+def test_api_does_not_load_network_or_llm_code() -> None:
+    """The API only reads the database. Imports from providers stay on the command line."""
+    code = (
+        "import sys, app.main; "
+        "print([name for name in sys.modules if name.split('.')[0] in "
+        "('httpx', 'requests', 'openai', 'google', 'groq', 'anthropic', 'ollama') "
+        "or name.startswith(('app.agents', 'app.data.providers', 'app.data.importer'))])"
+    )
+    backend = Path(__file__).resolve().parents[1]
+
+    answer = subprocess.run(
+        [sys.executable, "-c", code], cwd=backend, capture_output=True, text=True, check=True
+    )
+
+    assert answer.stdout.strip() == "[]"

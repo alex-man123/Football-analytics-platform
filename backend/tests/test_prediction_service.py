@@ -114,7 +114,7 @@ def test_calculations_do_not_load_network_or_llm_code() -> None:
     """The numbers must never depend on an LLM or on any other external service."""
     code = (
         "import sys, app.features.team_form, app.features.season_table, app.predictions.service, "
-        "app.evaluation.comparison, app.evaluation.tuning, app.main; "
+        "app.evaluation.comparison, app.evaluation.tuning; "
         "print([name for name in sys.modules if name.split('.')[0] in "
         "('httpx', 'requests', 'openai', 'google', 'groq', 'anthropic', 'ollama') "
         "or name.startswith(('app.agents', 'app.data'))])"

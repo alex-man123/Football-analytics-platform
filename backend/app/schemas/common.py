@@ -1,8 +1,11 @@
 """Shapes shared by all endpoints: errors and pages."""
 
+import re
+from datetime import UTC, date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic_core import PydanticCustomError
 
 
 class ErrorDetail(BaseModel):
@@ -48,4 +51,25 @@ class Page[Item](BaseModel):
 LeagueCode = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=50)]
 SeasonStartYear = Annotated[
     int, Field(ge=1900, le=2100, description="Year when the season starts: 2026 for 2026/27")
+]
+
+# The largest number that fits in an ID column.
+RecordId = Annotated[int, Field(ge=1, le=2_147_483_647)]
+
+
+def check_iso_format(value: object) -> object:
+    # Pydantic would also accept a number of seconds, so "2026" would mean a day in 1970.
+    if isinstance(value, str) and not re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise PydanticCustomError("iso_format", "Use the ISO 8601 format, such as 2026-12-25")
+    return value
+
+
+# The limits keep the values inside what the database and pandas accept.
+IsoDate = Annotated[
+    date, Field(ge=date(1900, 1, 1), le=date(2100, 12, 31)), BeforeValidator(check_iso_format)
+]
+IsoMoment = Annotated[
+    AwareDatetime,
+    Field(ge=datetime(1900, 1, 1, tzinfo=UTC), le=datetime(2100, 12, 31, tzinfo=UTC)),
+    BeforeValidator(check_iso_format),
 ]

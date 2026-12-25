@@ -43,6 +43,19 @@ def test_empty_api_key_counts_as_missing() -> None:
     assert settings.football_data_api_key is None
 
 
+@pytest.mark.parametrize("key", [" ", "   ", "\t", " \n "])
+def test_blank_api_key_counts_as_missing(key: str) -> None:
+    settings = Settings(
+        _env_file=None,
+        postgres_db="football",
+        postgres_user="user",
+        postgres_password=PASSWORD,
+        football_data_api_key=key,
+    )
+
+    assert settings.football_data_api_key is None
+
+
 def test_settings_error_does_not_show_other_values(monkeypatch: pytest.MonkeyPatch) -> None:
     """The name of the missing setting is enough. The error may end up in a log."""
     monkeypatch.delenv("POSTGRES_DB", raising=False)

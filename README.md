@@ -9,7 +9,7 @@ A local platform for analysing and predicting football matches, starting with th
 Available now:
 
 - FastAPI backend with a health endpoint that also checks the database
-- API for leagues, seasons and teams, which also says whether the data of each league is up to date
+- API for leagues, seasons, teams, upcoming matches, match details, team form and data quality, which also says whether the data of each league is up to date
 - PostgreSQL schema for leagues, seasons, teams, matches, predictions and evaluation results
 - Import of Premier League and La Liga matches since 2019/20, from OpenFootball
 - Import of current fixtures and results from football-data.org (needs a free API key; not yet tried with real data)
@@ -224,10 +224,24 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 | `GET /api/v1/leagues` | Leagues, and whether their data is up to date |
 | `GET /api/v1/seasons?league=` | Seasons, from the newest, with the current one marked |
 | `GET /api/v1/teams?league=&season=&search=&limit=&offset=` | Teams in alphabetical order, in pages. `season` is the starting year: `2026` for 2026/27 |
+| `GET /api/v1/teams/{team_id}/form?before=` | Last 5 matches of a team, in total, at home and away, using only results known at that moment. Default: now |
+| `GET /api/v1/fixtures?league=&season=&from=&to=&limit=&offset=` | Matches that have not started, from the nearest, in pages. `from` and `to` are days in UTC, both included |
+| `GET /api/v1/matches/{match_id}` | One match: state, score, what each provider reported and any differences |
+| `GET /api/v1/data-quality` | Freshness of each league, state of each provider and quality of each season |
 
 A page has at most 100 items (20 by default) and also gives the total number.
 
 The data of a league is `outdated` when a result is still missing 24 hours after kick-off, when no result is known, or when no match is planned and nothing was imported in the last 7 days.
+
+When `kickoff_confirmed` is `false`, only the date of the match is known and the time 00:00 is a placeholder. A match that has started but has no result yet is `awaiting_result`, never upcoming.
+
+The API never contacts a data provider. Without a football-data.org key it works with the saved data. `/data-quality` shows only what is known about each provider, never whether it answers now or accepts the key:
+
+| Provider status | Meaning |
+|---|---|
+| `not_configured` | It needs an API key, and there is none |
+| `never_imported` | No import has succeeded yet. Whether one can succeed is not known |
+| `imported` | At least one import has succeeded; `last_import_at` is the date of the last one. Failed imports are shown only by the import command |
 
 All errors have the same shape, except the answer of `/health`:
 
@@ -237,7 +251,7 @@ All errors have the same shape, except the answer of `/health`:
 
 | Status | Meaning |
 |---|---|
-| `404` | The address, league or season does not exist |
+| `404` | The address, league, season, team or match does not exist |
 | `422` | A parameter is invalid or misspelled; `details` names each one |
 | `500` | Unexpected error |
 | `503` | The database is unavailable |

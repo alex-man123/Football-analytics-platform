@@ -7,7 +7,7 @@ becomes outdated just because time passes, without anyone changing it.
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, PositiveInt
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -38,19 +38,8 @@ def read_freshness(
     """Freshness of every league, by league ID."""
     settings = settings or FreshnessSettings()
     imports = read_imports(session)
-    deadline = now - timedelta(hours=settings.result_expected_after_hours)
     verified = Match.validation_status == ValidationStatus.VERIFIED
-    # A match in conflict has no usable result, so it counts as missing too. Postponed
-    # and cancelled matches are not expected to have a result.
-    missing = and_(
-        Match.status.in_([MatchStatus.SCHEDULED, MatchStatus.FINISHED]),
-        ~verified,
-        or_(
-            and_(Match.kickoff_confirmed, Match.kickoff_at <= deadline),
-            # With only a date, the match may have been played at any hour of that day.
-            and_(~Match.kickoff_confirmed, Match.kickoff_at <= deadline - timedelta(days=1)),
-        ),
-    )
+    missing = result_is_missing(now, settings)
     rows = session.execute(
         select(
             League.id,
@@ -85,6 +74,25 @@ def read_freshness(
             imports=league_imports,
         )
     return freshness
+
+
+def result_is_missing(
+    now: datetime, settings: FreshnessSettings | None = None
+) -> ColumnElement[bool]:
+    """Condition for matches that should have a verified result by now, but do not."""
+    settings = settings or FreshnessSettings()
+    deadline = now - timedelta(hours=settings.result_expected_after_hours)
+    return and_(
+        # A match in conflict has no usable result, so it counts as missing too. Postponed
+        # and cancelled matches are not expected to have a result.
+        Match.status.in_([MatchStatus.SCHEDULED, MatchStatus.FINISHED]),
+        Match.validation_status != ValidationStatus.VERIFIED,
+        or_(
+            and_(Match.kickoff_confirmed, Match.kickoff_at <= deadline),
+            # With only a date, the match may have been played at any hour of that day.
+            and_(~Match.kickoff_confirmed, Match.kickoff_at <= deadline - timedelta(days=1)),
+        ),
+    )
 
 
 def read_imports(session: Session) -> dict[int, list[ProviderImport]]:
