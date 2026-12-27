@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.evaluation import comparison
 from app.evaluation.comparison import (
     has_promoted_team,
+    is_same,
     label,
     models_to_compare,
     run_backtests,
+    save_comparisons,
     save_evaluation,
 )
 from app.models import DatasetSplit, EvaluationResult, League, ModelVersion, Season
@@ -114,16 +116,19 @@ def test_evaluation_is_saved_per_league_season_and_market(
         {"m": model}, {"a": results, "b": results}, [2023]
     ).items()
 
-    assert save_evaluation(session, model, predictions, DatasetSplit.VALIDATION) == 8
-    # Saving again replaces the rows.
-    assert save_evaluation(session, model, predictions, DatasetSplit.VALIDATION) == 8
+    assert save_evaluation(session, model, predictions, DatasetSplit.VALIDATION) == 14
+    # Saving again adds nothing.
+    assert save_evaluation(session, model, predictions, DatasetSplit.VALIDATION) == 0
 
     rows = session.scalars(select(EvaluationResult)).all()
     version = session.scalars(select(ModelVersion)).one()
-    assert len(rows) == 8
+    assert len(rows) == 14
     assert {row.market for row in rows} == {
         "1x2",
+        "over_under_0.5",
+        "over_under_1.5",
         "over_under_2.5",
+        "over_under_3.5",
         "both_teams_to_score",
         "exact_score",
     }
@@ -155,3 +160,102 @@ def test_wrong_split_is_refused(session: Session, results: pd.DataFrame) -> None
 
     with pytest.raises(ValueError, match="outside"):
         save_evaluation(session, model, predictions, DatasetSplit.HOLDOUT)
+
+
+def read_all(session: Session) -> list[tuple[object, ...]]:
+    """The evaluation exactly as it is in the database."""
+    table = EvaluationResult.__table__
+    return [tuple(row) for row in session.execute(select(table).order_by(table.c.id))]
+
+
+def test_overall_results_have_verdicts_and_change_nothing_else(
+    session: Session, leagues: None, results: pd.DataFrame
+) -> None:
+    models = {label(model): model for model in models_to_compare()}
+    predictions = run_backtests(models, {"a": results, "b": results}, [2023])
+    for name, model in models.items():
+        save_evaluation(session, model, predictions[name], DatasetSplit.VALIDATION)
+    before = read_all(session)
+
+    # 7 models for 1x2, and the 5 that estimate goals for 6 other markets.
+    assert save_comparisons(session, models, predictions, DatasetSplit.VALIDATION) == 7 + 5 * 6
+    assert save_comparisons(session, models, predictions, DatasetSplit.VALIDATION) == 0
+    # Saving the results per season again does not touch the overall ones either.
+    everything = read_all(session)
+    for name, model in models.items():
+        save_evaluation(session, model, predictions[name], DatasetSplit.VALIDATION)
+
+    assert read_all(session) == everything
+    assert everything[: len(before)] == before
+    overall = session.execute(
+        select(EvaluationResult, ModelVersion)
+        .join(ModelVersion)
+        .where(EvaluationResult.season_id.is_(None))
+    ).all()
+    compared = {}
+    for row, version in overall:
+        assert row.league_id is None
+        assert row.sample_size == 112
+        others = [f"{item['model']} {item['version']}" for item in row.metrics["comparisons"]]
+        compared[f"{version.name} {version.version}", row.market] = others
+    assert compared["dixon-coles 1.1.0", "1x2"] == [
+        "poisson 1.1.0",
+        "elo 1.1.0",
+        "reference 1.0.0",
+    ]
+    # Elo has no goal markets to compare with.
+    assert compared["dixon-coles 1.1.0", "exact_score"] == ["poisson 1.1.0", "reference 1.0.0"]
+    assert compared["dixon-coles 1.0.0", "1x2"] == ["reference 1.0.0"]
+    assert compared["reference 1.0.0", "1x2"] == []
+
+
+def test_different_result_is_an_error_and_not_an_overwrite(
+    session: Session, leagues: None, results: pd.DataFrame
+) -> None:
+    model = EloModel()
+    ((_, predictions),) = run_backtests({"m": model}, {"a": results}, [2023]).items()
+    save_evaluation(session, model, predictions, DatasetSplit.VALIDATION)
+    before = read_all(session)
+    changed = predictions.assign(home=predictions["away"], away=predictions["home"])
+
+    with pytest.raises(ValueError, match="1x2: the saved result differs from the new one"):
+        save_evaluation(session, model, changed, DatasetSplit.VALIDATION)
+
+    assert read_all(session) == before
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "same"),
+    [
+        ({"a": [0.5, None]}, {"a": [0.5 + 1e-12, None]}, True),
+        ({"a": 0.5}, {"a": 0.5001}, False),
+        ({"a": 0.5}, {"a": None}, False),
+        ({"a": 0.5}, {"a": 0.5, "b": 1}, False),
+        ({"a": [1]}, {"a": [1, 2]}, False),
+        ({"a": "better"}, {"a": "worse"}, False),
+    ],
+)
+def test_same_results_allow_only_rounding(old: object, new: object, same: bool) -> None:
+    assert is_same(old, new) is same
+
+
+def test_training_info_is_written_once(
+    session: Session, leagues: None, results: pd.DataFrame
+) -> None:
+    for model in (EloModel(TUNED_ELO, "1.1.0"), EloModel()):
+        ((_, predictions),) = run_backtests({"m": model}, {"a": results}, [2023]).items()
+        save_evaluation(session, model, predictions, DatasetSplit.VALIDATION)
+    tuned, starting = session.scalars(select(ModelVersion).order_by(ModelVersion.id))
+
+    assert tuned.training_info["settings_chosen_on_seasons"] == [2021, 2022, 2023]
+    assert starting.training_info["settings_chosen_on_seasons"] == []
+    for version in (tuned, starting):
+        assert version.training_info["holdout_seasons"] == [2024, 2025]
+        assert version.training_info["holdout_used_for_settings"] is False
+
+    # What is already saved is not changed.
+    starting.training_info = {"note": "written earlier"}
+    session.flush()
+    save_evaluation(session, EloModel(), predictions, DatasetSplit.VALIDATION)
+    session.refresh(starting)
+    assert starting.training_info == {"note": "written earlier"}

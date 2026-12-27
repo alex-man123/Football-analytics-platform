@@ -75,8 +75,8 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - Migrate (in `backend`): `.venv\Scripts\alembic upgrade head`
 - New migration (in `backend`): `.venv\Scripts\alembic revision --autogenerate -m "..."`, then read it before applying
 - Import data (in `backend`): `.venv\Scripts\python -m app.data import openfootball`, then `... report`
-- Statistics and predictions (in `backend`): `.venv\Scripts\python -m app.predictions check`, `... upcoming premier-league`
-- Evaluation (in `backend`): `.venv\Scripts\python -m app.evaluation compare validation`
+- Statistics and predictions (in `backend`): `.venv\Scripts\python -m app.predictions check`, `... upcoming premier-league`, `... generate` (saves all upcoming predictions)
+- Evaluation (in `backend`): `.venv\Scripts\python -m app.evaluation compare validation`; `--save` only adds rows
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
 - Frontend (in `frontend`): `npm run dev`, `npm run build`
@@ -104,7 +104,8 @@ Modelling:
 - Train 2019/20–2022/23, validate 2023/24, holdout 2024/25–2025/26. 2026/27 is for predictions only.
 - Never use holdout for modelling decisions. Freeze hyperparameters before the holdout run.
 - The holdout was evaluated on 2026-12-24. Never change settings because of its results; see `docs/EVALUATION.md`.
-- Never present predictions as up to date while results are missing.
+- Never present predictions as up to date while results are missing or in conflict.
+- Saved predictions and evaluation results are only added, never changed or deleted.
 - Score matrix: follow the order in spec §9.3. Record tail mass before normalising.
 - Prefer NumPy vectorisation for numerical work.
 

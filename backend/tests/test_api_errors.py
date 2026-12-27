@@ -26,6 +26,10 @@ ENDPOINTS = [
     "fixtures",
     "matches/1",
     "data-quality",
+    "predictions",
+    "predictions/1",
+    "models",
+    "models/performance",
 ]
 
 
@@ -183,6 +187,10 @@ def test_errors_are_documented(client: TestClient) -> None:
         "fixtures": {"200", "404", "422", "503"},
         "matches/{match_id}": {"200", "404", "422", "503"},
         "data-quality": {"200", "422", "503"},
+        "predictions": {"200", "404", "422", "503"},
+        "predictions/{match_id}": {"200", "404", "422", "503"},
+        "models": {"200", "422", "503"},
+        "models/performance": {"200", "404", "422", "503"},
     }.items():
         responses = document["paths"][f"/api/v1/{endpoint}"]["get"]["responses"]
         assert set(responses) == expected

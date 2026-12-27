@@ -2,68 +2,34 @@
 
 import subprocess
 import sys
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
+from app.features.matches import known_matches, load_results, results_fingerprint
 from app.models import (
-    DataSource,
     League,
     Match,
     MatchStatus,
     ModelVersion,
     Prediction,
     Season,
-    Team,
     ValidationStatus,
 )
-from app.predictions.base import PredictionModel
+from app.predictions.__main__ import generate
+from app.predictions.base import InsufficientDataError, PredictionModel
 from app.predictions.elo import EloModel, EloModelSettings
 from app.predictions.poisson import PoissonModel
 from app.predictions.service import create_models, predict_upcoming, save_predictions
-from tests.league import make_league
+from tests.league import save_league
 
 
 @pytest.fixture
 def now(session: Session) -> datetime:
-    """Save an invented league. The last ten matches have not been played."""
-    matches = make_league()
-    source = DataSource(code="test-source", name="Test")
-    league = League(code="test", name="Test", country="Testland")
-    teams = {number: Team(name=f"Team {number}", country="Testland") for number in range(1, 9)}
-    session.add_all([source, league, *teams.values()])
-    session.flush()
-    seasons = {
-        year: Season(
-            league_id=league.id,
-            label=f"{year}/{year - 1999}",
-            start_date=date(year, 8, 1),
-            end_date=date(year + 1, 5, 31),
-        )
-        for year in (2020, 2021, 2022)
-    }
-    session.add_all(seasons.values())
-    session.flush()
-    for position, row in enumerate(matches.itertuples()):
-        played = position < len(matches) - 10
-        session.add(
-            Match(
-                season_id=seasons[row.season].id,
-                home_team_id=teams[row.home_team_id].id,
-                away_team_id=teams[row.away_team_id].id,
-                kickoff_at=row.kickoff_at.to_pydatetime(),
-                status=MatchStatus.FINISHED if played else MatchStatus.SCHEDULED,
-                home_goals=int(row.home_goals) if played else None,
-                away_goals=int(row.away_goals) if played else None,
-                validation_status=ValidationStatus.VERIFIED if played else ValidationStatus.PENDING,
-                data_source_id=source.id,
-            )
-        )
-    session.flush()
-    return matches["kickoff_at"].iloc[-10].to_pydatetime() - timedelta(minutes=1)
+    return save_league(session, "test")
 
 
 @pytest.mark.parametrize("model", [*create_models(), PoissonModel(), EloModel()])
@@ -94,6 +60,162 @@ def test_missing_results_cause_a_warning(session: Session, now: datetime) -> Non
     assert any("missing_results: not up to date" in warning for warning in late[0].warnings)
     assert clean[0].confidence == "normal"
     assert late[0].confidence == "reduced"
+
+
+def newest_results(session: Session, count: int) -> list[Match]:
+    return list(
+        session.scalars(
+            select(Match)
+            .where(Match.status == MatchStatus.FINISHED)
+            .order_by(Match.kickoff_at.desc(), Match.id.desc())
+            .limit(count)
+        )
+    )
+
+
+def test_conflicts_cause_their_own_warning(session: Session, now: datetime) -> None:
+    """No result is missing, but the newest ones cannot be used."""
+    for match in newest_results(session, 20):
+        match.validation_status = ValidationStatus.CONFLICT
+    session.flush()
+
+    (prediction,) = predict_upcoming(session, EloModel(), "test", now, limit=1)
+
+    assert prediction.confidence == "reduced"
+    assert [text for text in prediction.warnings if "results" in text] == [
+        "conflicting_results: 20 results are not used, because the reports about them "
+        "contradict each other"
+    ]
+    inputs = prediction.diagnostics["inputs"]
+    assert (inputs["missing_results"], inputs["conflicting_results"]) == (0, 20)
+
+
+def test_inputs_say_what_the_prediction_is_based_on(session: Session, now: datetime) -> None:
+    (prediction,) = predict_upcoming(session, EloModel(), "test", now, limit=1)
+
+    known = known_matches(load_results(session, "test"), now)
+    inputs = prediction.diagnostics["inputs"]
+    assert inputs["fingerprint"] == results_fingerprint(known)
+    assert inputs["results"] == len(known) == prediction.diagnostics["training_matches"]
+    assert datetime.fromisoformat(inputs["latest_result_at"]) == known["kickoff_at"].max()
+
+
+def test_fingerprint_follows_the_known_results(session: Session, now: datetime) -> None:
+    def fingerprint(moment: datetime = now) -> str:
+        session.flush()
+        return results_fingerprint(known_matches(load_results(session, "test"), moment))
+
+    original = fingerprint()
+    # Time alone changes nothing.
+    assert fingerprint(now + timedelta(days=30)) == original
+
+    match = newest_results(session, 1)[0]
+    match.home_goals += 1
+    corrected = fingerprint()
+    match.home_goals -= 1
+    match.validation_status = ValidationStatus.CONFLICT
+    withdrawn = fingerprint()
+    match.validation_status = ValidationStatus.VERIFIED
+    # So little that the order of the matches stays the same.
+    match.kickoff_at += timedelta(seconds=1)
+    moved = fingerprint()
+    match.kickoff_at -= timedelta(seconds=1)
+
+    assert len({original, corrected, withdrawn, moved}) == 4
+    assert fingerprint() == original
+
+
+def count_saved(session: Session) -> int:
+    return session.scalar(select(func.count()).select_from(Prediction))
+
+
+def test_generate_covers_every_league_match_and_model(session: Session, now: datetime) -> None:
+    save_league(session, "other")
+    generate(session, ["test", "other"], now)
+
+    assert count_saved(session) == 2 * 10 * 3
+    assert session.scalar(select(func.count(Prediction.match_id.distinct()))) == 20
+    rows = session.scalars(select(Prediction)).all()
+    assert all(row.generated_at == row.data_cutoff_at == now for row in rows)
+    # The two leagues have different results behind them.
+    assert len({row.diagnostics["inputs"]["fingerprint"] for row in rows}) == 2
+
+
+def test_generate_again_saves_nothing_without_new_data(session: Session, now: datetime) -> None:
+    generate(session, ["test"], now)
+    before = session.execute(select(Prediction.__table__).order_by(Prediction.id)).all()
+
+    generate(session, ["test"], now)
+    generate(session, ["test"], now + timedelta(seconds=30))
+
+    assert session.execute(select(Prediction.__table__).order_by(Prediction.id)).all() == before
+
+
+def test_corrected_result_gives_new_predictions(session: Session, now: datetime) -> None:
+    generate(session, ["test"], now)
+    first = session.execute(select(Prediction.__table__).order_by(Prediction.id)).all()
+    match = newest_results(session, 1)[0]
+
+    match.home_goals += 1
+    session.flush()
+    generate(session, ["test"], now + timedelta(seconds=10))
+    assert count_saved(session) == 60
+
+    # Undoing the correction brings back old data, but not an up-to-date prediction.
+    match.home_goals -= 1
+    session.flush()
+    generate(session, ["test"], now + timedelta(seconds=20))
+    assert count_saved(session) == 90
+
+    rows = session.execute(select(Prediction.__table__).order_by(Prediction.id)).all()
+    assert rows[:30] == first
+
+
+def test_new_kind_of_warning_gives_new_predictions(session: Session, now: datetime) -> None:
+    """The results used are the same, but the saved confidence would be wrong."""
+    generate(session, ["test"], now)
+    # The first upcoming match has started, so 9 matches remain for each model.
+    started = now + timedelta(minutes=2)
+    remaining = len(predict_upcoming(session, EloModel(), "test", started))
+    assert 0 < remaining < 10
+
+    generate(session, ["test"], started)
+    assert count_saved(session) == 30 + 3 * remaining
+
+    # Later more matches have started. Only the number in the warning is different.
+    kickoffs = session.scalars(
+        select(Match.kickoff_at)
+        .where(Match.status == MatchStatus.SCHEDULED)
+        .order_by(Match.kickoff_at)
+    ).all()
+    later = next(kickoff for kickoff in kickoffs if kickoff > started)
+    old, new = (
+        predict_upcoming(session, EloModel(), "test", moment, limit=1)[0].warnings
+        for moment in (started, later)
+    )
+    assert old != new
+    generate(session, ["test"], later)
+    assert count_saved(session) == 30 + 3 * remaining
+
+
+def test_generate_saves_nothing_when_one_league_fails(session: Session, now: datetime) -> None:
+    save_league(session, "other")
+    for match in session.scalars(
+        select(Match).where(
+            Match.season_id.in_(seasons_of("other")), Match.status == MatchStatus.FINISHED
+        )
+    ):
+        match.validation_status = ValidationStatus.CONFLICT
+    session.flush()
+
+    with pytest.raises(InsufficientDataError):
+        generate(session, ["test", "other"], now)
+
+    assert count_saved(session) == 0
+
+
+def seasons_of(code: str) -> Select[tuple[int]]:
+    return select(Season.id).join(League, Season.league_id == League.id).where(League.code == code)
 
 
 def test_no_fixtures_give_no_predictions(session: Session, now: datetime) -> None:

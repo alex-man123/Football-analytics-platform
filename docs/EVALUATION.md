@@ -145,6 +145,19 @@ Log Loss, lower is better.
 
 Dixon-Coles against the reference: exact score -0.103 [-0.130, -0.077], clear; Over/Under 2.5 -0.008 [-0.018, +0.003], not clear; both teams to score +0.001 [-0.007, +0.009], not clear.
 
+#### Over/Under lines
+
+Measured on 2026-12-27 with the same frozen models. Nothing was changed because of these results. Log Loss of Poisson is the same up to 0.0001 on the holdout.
+
+| Line | Reference | Dixon-Coles 1.1.0 | Difference | Verdict |
+|---|---|---|---|---|
+| 0.5 | 0.2084 | 0.2052 | -0.003 [-0.008, +0.002] | not clear |
+| 1.5 | 0.5308 | 0.5232 | -0.008 [-0.016, +0.001] | not clear |
+| 2.5 | 0.6911 | 0.6835 | -0.008 [-0.018, +0.003] | not clear |
+| 3.5 | 0.5909 | 0.5871 | -0.004 [-0.015, +0.007] | not clear |
+
+On the validation season, lines 2.5 (-0.017 [-0.031, -0.002]) and 3.5 (-0.018 [-0.034, -0.002]) were clearly better than the reference. The holdout does not confirm it, so the honest verdict is *not clear* for all four lines.
+
 Dixon-Coles expected 2.76 goals per match, and 2.75 were scored. Share of the low scores:
 
 | Score | Poisson | Dixon-Coles | Observed |
@@ -181,6 +194,7 @@ In the 87 matches where a team had fewer than 8 recent matches, Dixon-Coles had 
 3. The Dixon-Coles correction changes almost nothing in these leagues. Rho stayed between -0.05 and +0.05 in 2023/24.
 4. Tuning helped less than validation suggested: 0.002 to 0.003 instead of 0.008 to 0.015, and the gain is not clear. This is the usual optimism of choosing on one season, and the reason for keeping a holdout.
 5. For "both teams to score", no model is better than the reference. Do not present this market as informative.
+6. For Over/Under, the models are slightly better than the reference on every line, but chance could explain it. Show these markets together with their verdict.
 
 ## Limitations
 
@@ -190,6 +204,7 @@ In the 87 matches where a team had fewer than 8 recent matches, Dixon-Coles had 
 - Tuned Elo is too confident: results that got 60-70% happened in 59.7% of the cases, and those with 70-80% in 69.9%. Goal models are too careful in the 70-80% group. Fitting the calibration belongs to Phase 6.
 - The tuned models never had a draw as the most likely result, so recall for draws is 0. The probability itself is reasonable: 24% on average, and 25.5% of the matches were draws. Use the probabilities, not the favourite.
 - Only league results are used: no injuries, line-ups, transfers, cups or odds. Nothing here says anything about betting.
+- Many comparisons are made, so a few can look clear by chance. One example: on the validation season Dixon-Coles is "worse" than Poisson for Over/Under 1.5, by 0.0007. The difference is too small to matter, and the holdout does not repeat it.
 - The intervals treat matches as independent. Intervals calculated by match day instead give the same conclusions against the reference.
 - The football-data.org integration has not been tested with the real API, and 2026/27 is incomplete. Neither affects this evaluation, but both affect current predictions.
 
@@ -204,4 +219,4 @@ From `backend`, with the data imported:
 | `.venv\Scripts\python -m app.evaluation promoted` | Strategies for promoted teams | about 20 seconds |
 | `.venv\Scripts\python -m app.evaluation tune elo` | Search for settings, also `poisson` and `dixon-coles` | one to two minutes |
 
-Add `--save` to a comparison to store its metrics in `evaluation_results`. Saving again replaces the earlier rows of the same model version and split.
+Add `--save` to a comparison to store its metrics in `evaluation_results`. There is one row per league, season and market, and one over all matches of the split with the intervals and verdicts. The verdicts are `better`, `worse` and `not_clear`. Saving again adds only what is missing. If a saved result differs from the new one, the command stops with an error and saves nothing.

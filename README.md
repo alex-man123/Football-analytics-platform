@@ -2,14 +2,14 @@
 
 A local platform for analysing and predicting football matches, starting with the Premier League and La Liga. It is built for learning, experimentation and portfolio use. It does not place bets or connect to bookmakers.
 
-> **Status:** Phase 5 of 8 (REST API and web interface) is in progress. Predictions and historical evaluation work from the command line. They are not in the API or the web page yet. Current predictions are **not up to date**, because recent 2026/27 results are missing.
+> **Status:** Phase 5 of 8 (REST API and web interface) is in progress. Predictions and historical evaluation work from the command line. The API can show them, but the web page cannot yet. Current predictions are **not up to date**, because recent 2026/27 results are missing.
 
 ## Features
 
 Available now:
 
 - FastAPI backend with a health endpoint that also checks the database
-- API for leagues, seasons, teams, upcoming matches, match details, team form and data quality, which also says whether the data of each league is up to date
+- API for leagues, seasons, teams, upcoming matches, match details, team form, data quality, predictions, models and their past performance. It also says whether the data of each league is up to date
 - PostgreSQL schema for leagues, seasons, teams, matches, predictions and evaluation results
 - Import of Premier League and La Liga matches since 2019/20, from OpenFootball
 - Import of current fixtures and results from football-data.org (needs a free API key; not yet tried with real data)
@@ -178,6 +178,7 @@ Run these from `backend`, after importing data:
 | `.venv\Scripts\python -m app.predictions table premier-league 2023` | Shows the 2023/24 table |
 | `.venv\Scripts\python -m app.predictions upcoming premier-league` | Predicts the next 10 matches |
 | `.venv\Scripts\python -m app.predictions upcoming la-liga --limit 5 --save` | Predicts 5 matches and saves the predictions |
+| `.venv\Scripts\python -m app.predictions generate` | Predicts all upcoming matches with the three models and saves them for the API. Run it after every import |
 
 **How it works:**
 
@@ -185,7 +186,8 @@ Run these from `backend`, after importing data:
 - **Poisson** estimates an attack and a defence strength for each team, then the probability of every score. All its markets come from that one score matrix.
 - **Dixon-Coles** adds a correction to the Poisson model for 0-0, 1-0, 0-1 and 1-1.
 - **Elo** keeps one rating for each team and gives only 1X2 probabilities, because it does not estimate goals.
-- *Low confidence* means that a team has fewer than 8 league matches in the last 365 days, or that results of matches already played are missing.
+- *Low confidence* means that a team has fewer than 8 league matches in the last 365 days, or that results of matches already played are missing or in conflict.
+- `generate` saves a prediction only if the known results or the kinds of warnings have changed since the last one. Earlier predictions are kept. If anything fails, nothing is saved.
 - No probability comes from an AI language model.
 
 ## How good are the predictions?
@@ -199,9 +201,9 @@ The models were tested on 1,520 matches from 2024/25 and 2025/26 that were not u
 | Poisson | 0.992 | 0.592 |
 | Dixon-Coles | 0.992 | 0.592 |
 
-Lower is better. All three models are clearly better than the reference, and there is no clear difference between them. For "both teams to score" they are no better than the reference.
+Lower is better. All three models are clearly better than the reference, and there is no clear difference between them. For Over/Under and "both teams to score", the data does not show that they are better than the reference.
 
-To repeat the test, run `.venv\Scripts\python -m app.evaluation compare holdout` from `backend`. The method, all results and the limitations are in [docs/EVALUATION.md](docs/EVALUATION.md).
+To repeat the test, run `.venv\Scripts\python -m app.evaluation compare holdout` from `backend`. With `--save`, the results also appear in the API; do the same with `validation`. Saved results are never changed. The method, all results and the limitations are in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Changing the database schema
 
@@ -228,12 +230,29 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 | `GET /api/v1/fixtures?league=&season=&from=&to=&limit=&offset=` | Matches that have not started, from the nearest, in pages. `from` and `to` are days in UTC, both included |
 | `GET /api/v1/matches/{match_id}` | One match: state, score, what each provider reported and any differences |
 | `GET /api/v1/data-quality` | Freshness of each league, state of each provider and quality of each season |
+| `GET /api/v1/predictions?league=&model=&limit=&offset=` | Upcoming matches that have a saved prediction, in pages. `model` is `dixon-coles` (default), `poisson` or `elo` |
+| `GET /api/v1/predictions/{match_id}` | All markets of one match from each model, with the data they are based on |
+| `GET /api/v1/models` | Saved model versions, with their role, settings and training information |
+| `GET /api/v1/models/performance?split=&league=&season=&market=` | Results on past seasons. `split` is `holdout` (default) or `validation`. Without league and season: over all matches, with verdicts |
 
 A page has at most 100 items (20 by default) and also gives the total number.
 
 The data of a league is `outdated` when a result is still missing 24 hours after kick-off, when no result is known, or when no match is planned and nothing was imported in the last 7 days.
 
 When `kickoff_confirmed` is `false`, only the date of the match is known and the time 00:00 is a placeholder. A match that has started but has no result yet is `awaiting_result`, never upcoming.
+
+The API never calculates a prediction. It shows the saved one and, for each request, decides its state:
+
+| Prediction state | Meaning |
+|---|---|
+| `current` | Based on everything that is known now |
+| `outdated` | Results are missing or in conflict, so nothing better can be made yet |
+| `superseded` | Results were added or corrected since. Run `generate` again |
+| `closed` | The match has started, or was postponed or cancelled. The last prediction before the kick-off is shown |
+
+`state_reasons` gives every reason. Only a `current` prediction can have normal confidence. Here a result is missing from the kick-off on, without the 24 hours that a league gets.
+
+A verdict in `/models/performance` is `better`, `worse` or `not_clear`. It is `not_clear` when the 95% interval of the difference contains zero.
 
 The API never contacts a data provider. Without a football-data.org key it works with the saved data. `/data-quality` shows only what is known about each provider, never whether it answers now or accepts the key:
 

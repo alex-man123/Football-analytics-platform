@@ -1,18 +1,38 @@
 """Predict upcoming matches and save the predictions."""
 
 from datetime import datetime
+from typing import Any
 
 import pandas as pd
-from sqlalchemy import func, select
+from pydantic import AwareDatetime
+from sqlalchemy import ColumnElement, Row, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.features.matches import known_matches, load_fixtures, load_results
-from app.models import League, Match, MatchStatus, ModelVersion, Prediction, Season
+from app.features.matches import (
+    known_matches,
+    load_fixtures,
+    load_results,
+    results_fingerprint,
+)
+from app.models import (
+    League,
+    Match,
+    MatchStatus,
+    ModelVersion,
+    Prediction,
+    Season,
+    ValidationStatus,
+)
 from app.predictions.base import Fixture, MatchPrediction, PredictionModel
 from app.predictions.dixon_coles import DixonColesModel
 from app.predictions.elo import EloModel
+from app.predictions.markets import Frozen
 from app.predictions.poisson import PoissonModel
 from app.predictions.tuned import TUNED_ELO, TUNED_GOALS, TUNED_VERSION
+
+# Shown first. It covers all markets, but it is not clearly better than the other two.
+MAIN_MODEL = DixonColesModel.name
 
 
 def create_models() -> list[PredictionModel]:
@@ -31,51 +51,111 @@ def make_fixtures(matches: pd.DataFrame) -> list[Fixture]:
 
 
 def predict_upcoming(
-    session: Session, model: PredictionModel, league_code: str, now: datetime, limit: int
+    session: Session,
+    model: PredictionModel,
+    league_code: str,
+    now: datetime,
+    limit: int | None = None,
 ) -> list[MatchPrediction]:
+    """Predict the next matches of a league, or all of them without a limit."""
     fixtures = make_fixtures(load_fixtures(session, league_code, after=now).head(limit))
     if not fixtures:
         return []
     results = load_results(session, league_code)
     model.fit(results, cutoff=now)
-    missing = count_missing_results(session, league_code, now)
-    predictions = [model.predict(fixture) for fixture in fixtures]
-    if missing:
-        # Such predictions must not look up to date, so they lose their normal confidence.
-        latest = known_matches(results, now)["kickoff_at"].max()
-        warning = (
-            f"missing_results: not up to date, {missing} matches already played have no "
-            f"result yet. The latest known result is from {latest:%Y-%m-%d}"
+    inputs = describe_inputs(session, league_code, results, now)
+    warnings = input_warnings(inputs)
+    return [
+        prediction.model_copy(
+            update={
+                "warnings": (*prediction.warnings, *warnings),
+                # Such predictions must not look up to date.
+                "confidence": "reduced" if warnings else prediction.confidence,
+                "diagnostics": {**prediction.diagnostics, "inputs": inputs.model_dump(mode="json")},
+            }
         )
-        predictions = [
-            prediction.model_copy(
-                update={"warnings": (*prediction.warnings, warning), "confidence": "reduced"}
-            )
-            for prediction in predictions
-        ]
-    return predictions
+        for prediction in map(model.predict, fixtures)
+    ]
 
 
-def count_missing_results(session: Session, league_code: str, now: datetime) -> int:
-    """Matches whose kick-off has passed without a result. Predictions ignore them."""
+class PredictionInputs(Frozen):
+    """The data behind a prediction. It is saved with it, to know later if it is still valid."""
+
+    # Changes when any of the results used is new, corrected or withdrawn.
+    fingerprint: str
+    results: int
+    latest_result_at: AwareDatetime | None
+    # Matches that have started without a usable result, so the model does not know them.
+    missing_results: int
+    conflicting_results: int
+
+
+def describe_inputs(
+    session: Session, league_code: str, results: pd.DataFrame, now: datetime
+) -> PredictionInputs:
+    known = known_matches(results, now)
+    return PredictionInputs(
+        fingerprint=results_fingerprint(known),
+        results=len(known),
+        latest_result_at=known["kickoff_at"].iloc[-1] if len(known) else None,
+        missing_results=count_started_matches(
+            session, league_code, now, Match.status == MatchStatus.SCHEDULED
+        ),
+        conflicting_results=count_started_matches(
+            session,
+            league_code,
+            now,
+            Match.status == MatchStatus.FINISHED,
+            Match.validation_status != ValidationStatus.VERIFIED,
+        ),
+    )
+
+
+def count_started_matches(
+    session: Session, league_code: str, now: datetime, *conditions: ColumnElement[bool]
+) -> int:
     return session.scalar(
         select(func.count())
         .select_from(Match)
         .join(Season, Match.season_id == Season.id)
         .join(League, Season.league_id == League.id)
-        .where(
-            League.code == league_code,
-            Match.status == MatchStatus.SCHEDULED,
-            Match.kickoff_at <= now,
-        )
+        .where(League.code == league_code, Match.kickoff_at <= now, *conditions)
     )
+
+
+def input_warnings(inputs: PredictionInputs) -> list[str]:
+    warnings = []
+    if inputs.missing_results:
+        warnings.append(
+            f"missing_results: not up to date, {inputs.missing_results} matches already played "
+            "have no result yet. The latest known result is from "
+            f"{inputs.latest_result_at:%Y-%m-%d}"
+        )
+    if inputs.conflicting_results:
+        warnings.append(
+            f"conflicting_results: {inputs.conflicting_results} results are not used, because "
+            "the reports about them contradict each other"
+        )
+    return warnings
 
 
 def save_predictions(
     session: Session, model: PredictionModel, predictions: list[MatchPrediction], now: datetime
-) -> None:
+) -> int:
+    """Save the predictions that say something new. Return how many there were.
+
+    The probabilities change a little every day even without new results, because old
+    matches slowly lose weight. So "new" means other results, or other kinds of warnings.
+    Earlier predictions are never changed or deleted.
+    """
     version = get_model_version(session, model)
+    newest = newest_predictions(session, version, [item.match_id for item in predictions])
+    count = 0
     for prediction in predictions:
+        saved = newest.get(prediction.match_id)
+        if saved is not None and basis(saved) == basis(prediction):
+            continue
+        count += 1
         markets = prediction.markets
         session.add(
             Prediction(
@@ -94,18 +174,45 @@ def save_predictions(
             )
         )
     session.flush()
+    return count
+
+
+def newest_predictions(
+    session: Session, version: ModelVersion, match_ids: list[int]
+) -> dict[int, Row[tuple[int, dict[str, Any], list[str]]]]:
+    """The newest saved prediction of each match, without its markets.
+
+    Older ones do not count: when a correction is undone, the first data returns, but the
+    newest prediction is still based on the correction.
+    """
+    rows = session.execute(
+        select(Prediction.match_id, Prediction.diagnostics, Prediction.warnings)
+        .where(Prediction.model_version_id == version.id, Prediction.match_id.in_(match_ids))
+        .ext(distinct_on(Prediction.match_id))
+        .order_by(Prediction.match_id, Prediction.data_cutoff_at.desc())
+    )
+    return {row.match_id: row for row in rows}
+
+
+def basis(prediction: MatchPrediction | Row) -> tuple[str, set[str]]:
+    """The results used, and the kinds of warnings, without the numbers inside them."""
+    kinds = {warning.partition(":")[0] for warning in prediction.warnings}
+    return prediction.diagnostics["inputs"]["fingerprint"], kinds
 
 
 def get_model_version(session: Session, model: PredictionModel) -> ModelVersion:
-    """Find or create the saved version of a model.
+    """Find or create the saved version of a model, in order to save something for it.
+
+    The row stays locked until the end of the transaction. So two commands that run at the
+    same time save one after the other, and cannot both add the same predictions.
 
     The same version with other settings would make old predictions impossible to
     explain, so that is an error.
     """
     version = session.scalars(
-        select(ModelVersion).where(
-            ModelVersion.name == model.name, ModelVersion.version == model.version
-        )
+        select(ModelVersion)
+        .where(ModelVersion.name == model.name, ModelVersion.version == model.version)
+        .with_for_update()
     ).one_or_none()
     if version is None:
         version = ModelVersion(
