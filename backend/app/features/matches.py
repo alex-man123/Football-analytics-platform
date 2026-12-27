@@ -1,5 +1,6 @@
 """Load matches for modelling, and decide which results were known at a given moment."""
 
+import hashlib
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -100,3 +101,16 @@ def known_matches(matches: pd.DataFrame, cutoff: datetime) -> pd.DataFrame:
     # notna, not a truth test: a goalless draw is a result.
     known = matches["home_goals"].notna() & (matches["available_at"] <= cutoff)
     return matches[known].reset_index(drop=True)
+
+
+def results_fingerprint(known: pd.DataFrame) -> str:
+    """A short text that changes whenever any of the known results changes.
+
+    A new, corrected, withdrawn or moved match gives another fingerprint. The same results
+    always give the same one, so a prediction can say exactly which results it is based on.
+    """
+    plain = known[COLUMNS].copy()
+    for column in ("kickoff_at", "available_at"):
+        # Whole microseconds do not depend on how pandas writes dates.
+        plain[column] = plain[column].dt.tz_convert(None).astype("datetime64[us]").astype("int64")
+    return hashlib.sha256(plain.to_csv(index=False, lineterminator="\n").encode()).hexdigest()

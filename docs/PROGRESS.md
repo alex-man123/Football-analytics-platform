@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 
 ## Current phase
 
@@ -14,8 +14,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 |---|---|
 | 5.0 — Synchronise | Finished |
 | 5.1 — API foundation | Finished |
-| 5.2 — Matches and quality | Implemented, waiting for the owner's review |
-| 5.3 — Predictions and models | Not started |
+| 5.2 — Matches and quality | Finished |
+| 5.3 — Predictions and models | Implemented, waiting for the owner's review |
 | 5.4 — Backtesting API | Not started |
 | 5.5 — Frontend foundation | Not started |
 | 5.6 — Fixtures and Match Analysis | Not started |
@@ -24,7 +24,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
-**Current predictions are not up to date.** Season 2026/27 is incomplete: 211 matches that should have been played have no result, and the latest known result is from 2026-09-20. The application marks such predictions with a warning and low confidence.
+**Current predictions are not up to date.** Season 2026/27 is incomplete: on 2026-12-27, 221 matches that should have been played have no result, and the latest known result is from 2026-09-20. The application marks such predictions with a warning and low confidence.
 
 | Phase | Version | Status |
 |---|---|---|
@@ -44,7 +44,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [x] 5.0: Phase 4 is in `main` through pull request #2; local `main` updated, branch created, documents corrected
 - [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`. The owner merged steps 5.0 and 5.1 into `main` through pull request #3
-- [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`
+- [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`. The owner merged it into `main` through pull request #4
+- [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup
 
 ### Phase 4
 
@@ -106,9 +107,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.3 to 5.8
-- [ ] **Required in step 5.3:** predictions must get a warning and low confidence when results of the league are in conflict (issue 34). Step 5.3 is not finished without this
-- [ ] Evaluate Over/Under 0.5, 1.5 and 3.5 with the frozen models (step 5.3)
+- [ ] Phase 5, steps 5.4 to 5.8
+- [ ] Optional backlog: save failed imports (issue 35)
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
 ## Phase 0 audit findings
@@ -218,6 +218,13 @@ State of the repository and computer before Phase 1.
 | 2026-12-25 | Owner: the states of a provider are `not_configured`, `never_imported` and `imported` | They say only what is known. The earlier `ready` suggested that a refused key works |
 | 2026-12-25 | An API key made only of spaces counts as missing | It can never work |
 | 2026-12-25 | Endpoints without parameters refuse unknown ones too, except `/health`, which stays unchanged | The same rule everywhere |
+| 2026-12-27 | Every prediction is saved with a fingerprint of the results it used | The probabilities change a little every day without new data, so they cannot show whether the data changed |
+| 2026-12-27 | `generate` saves a prediction only when the fingerprint or the kinds of warnings differ from the newest saved one | No duplicates, but a saved confidence is never wrong. Earlier predictions stay as history |
+| 2026-12-27 | The state of a prediction is calculated for each request: `current`, `outdated`, `superseded` or `closed`, with all reasons | A prediction becomes old without being changed |
+| 2026-12-27 | For predictions, a result is missing from the kick-off on. The freshness of a league allows 24 hours | A prediction must never look more current than it is |
+| 2026-12-27 | Evaluation results are only added. A different result for a saved row stops the command | The official results must not change silently |
+| 2026-12-27 | Verdicts are saved only over all matches of a split | One league and season has too few matches |
+| 2026-12-27 | Owner: a conflict has no endpoint of its own; failed imports get no table for now | The warnings and `/data-quality` show the conflicts. Saving failed imports is optional |
 
 ## Known issues and risks
 
@@ -251,19 +258,44 @@ State of the repository and computer before Phase 1.
 | 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout. On the holdout, the difference comes mainly from La Liga: 0-0 was predicted at 8.5% and seen in 4.7%, 1-1 at 11.4% and 15.1% | 8 |
 | 27 | Tuned Elo is too confident for favourites | Calibration fitting | 6 |
 | 28 | Tuning gained only 0.002 to 0.003 on the holdout, which is not a clear improvement | Do not claim that tuning improved the models | 4 |
-| 29 | Only the 2.5 goal line was evaluated, although four lines are predicted | Evaluate the others in step 5.3 | 5 |
-| 30 | The intervals of the model comparison are printed, but not saved | Save them in step 5.3, so the interface can show the verdicts | 5 |
-| 31 | `model_versions.training_info` is empty, although spec §10.6 asks for training information. The method and first training season are saved with each evaluation | Fill it in step 5.3 | 5 |
+| 29 | Only the 2.5 goal line was evaluated, although four lines are predicted | **Resolved in step 5.3:** all four lines are evaluated. None is clearly better than the reference on the holdout | 5 |
+| 30 | The intervals of the model comparison are printed, but not saved | **Resolved in step 5.3** | 5 |
+| 31 | `model_versions.training_info` is empty, although spec §10.6 asks for training information. The method and first training season are saved with each evaluation | **Resolved in step 5.3:** filled by `compare --save` | 5 |
 | 32 | On the day of a match without a confirmed time, the match is in neither the fixtures nor the missing results. It appears only on its own page, as `awaiting_result`, and in `overdue` | Accepted: only for matches without a time. Solved by the times from football-data.org | 5 |
 | 33 | Postponed and cancelled matches are not in `/fixtures` and are not counted separately in `/data-quality`. There are none today, because OpenFootball does not mark them | Review with the first real football-data.org import | 5 |
-| 34 | Predictions ignore results in conflict, but do not say so. `count_missing_results` counts only scheduled matches, so with conflicts alone a prediction keeps normal confidence, although the freshness of the league is `outdated`. Found in the review of step 5.2; there are no conflicts in the database today | **Required in step 5.3:** warning and low confidence, with a test | 5 |
-| 35 | Failed imports are not saved, so the API cannot say that the last import failed. It shows only the date of the last success | A new table would be needed; the owner decides | 5 |
+| 34 | Predictions ignore results in conflict, but do not say so. `count_missing_results` counts only scheduled matches, so with conflicts alone a prediction keeps normal confidence, although the freshness of the league is `outdated`. Found in the review of step 5.2; there are no conflicts in the database today | **Resolved in step 5.3:** `conflicting_results` warning and low confidence, also for predictions saved before the conflict | 5 |
+| 35 | Failed imports are not saved, so the API cannot say that the last import failed. It shows only the date of the last success | Optional backlog. The owner decided on 2026-12-27 not to add a table now | 5 |
+| 36 | Every change in the results adds up to 1,260 predictions, about 3.7 MB | Accepted: the history is needed, and one import per round adds little | 5 |
+| 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. The interface should show the size of the difference too | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.3, run on 2026-12-27
+
+Everything was tried first on a copy, in a separate container. Only the last four rows are about the real database.
+
+| Check | Result |
+|---|---|
+| `pytest` | 660 passed, of which 68 new; 1 deprecation warning (issue 15) |
+| Deliberate mistakes put into copies of the code | 36 of 36 found by the tests, after four tests were made stricter |
+| `generate` | 1,260 predictions: 420 matches, 3 models. All have low confidence, because 221 results are missing. A second run saved 0 |
+| Predictions from the API on a real server | 1,260 of 1,260 the same as in the database |
+| 20 newest results of a league in conflict, no result missing | All 210 predictions of that league `superseded`, then `outdated` after `generate`, always with low confidence. The other league did not change |
+| One corrected result | Predictions `superseded`; `generate` added new ones and kept the old ones |
+| Error half way through `generate` | Nothing saved |
+| Evaluation of both splits | 164 rows added: 90 for the lines 0.5, 1.5 and 3.5, and 74 over all matches. A second run added 0 |
+| The 132 evaluation results of Phase 4 | Identical, and equal to the newly calculated ones |
+| Other tables | Identical, except `training_info` of the 7 model versions, which was empty |
+| Removing the new rows, or restoring the backup | Every table identical to the original |
+| `npm run build`, `alembic check` | Passed; no migration needed |
+| Backup of the real database | Restored in the copy container: all 11 tables identical |
+| Real database after the commands | 1,260 predictions, 296 evaluation results, training information for 7 model versions. The other 8 tables are identical |
+| Saved rows against the copy | The 132 earlier results are unchanged. The 164 new results and the 1,260 predictions, recalculated for the same moment, are identical |
+| Predictions from the API on the real database | 1,260 of 1,260 the same as in the database |
 
 ### Step 5.2, run on 2026-12-25
 

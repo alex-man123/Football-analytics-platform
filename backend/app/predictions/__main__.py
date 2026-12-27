@@ -36,8 +36,29 @@ def print_upcoming(session: Session, league_code: str, limit: int, save: bool) -
         for warning in sorted({text for item in predictions for text in item.warnings}):
             print(f"  Warning: {warning}")
         if save:
-            save_predictions(session, model, predictions, now)
-            print(f"  Saved: {len(predictions)}")
+            print(f"  Saved: {save_predictions(session, model, predictions, now)}")
+
+
+def generate(session: Session, league_codes: list[str], now: datetime) -> None:
+    """Predict all upcoming matches with every model, and save what is based on new data."""
+    models = create_models()
+    # First calculate everything, so that a problem is found before anything is saved.
+    predictions = {
+        (model.name, league_code): predict_upcoming(session, model, league_code, now)
+        for model in models
+        for league_code in league_codes
+    }
+    for model in models:
+        for league_code in league_codes:
+            found = predictions[model.name, league_code]
+            saved = save_predictions(session, model, found, now)
+            print(
+                f"{model.name} {model.version}, {league_code}: {len(found)} upcoming matches, "
+                f"{saved} predictions saved, {len(found) - saved} already saved with the same data"
+            )
+    reduced = sum(item.confidence == "reduced" for items in predictions.values() for item in items)
+    total = sum(map(len, predictions.values()))
+    print(f"Predictions with low confidence: {reduced} of {total}")
 
 
 def describe(prediction: MatchPrediction) -> str:
@@ -89,6 +110,9 @@ def parse_arguments() -> argparse.Namespace:
     upcoming.add_argument("league", choices=LEAGUE_CODES)
     upcoming.add_argument("--limit", type=int, default=10, help="number of matches (default: 10)")
     upcoming.add_argument("--save", action="store_true", help="save them in the database")
+    commands.add_parser(
+        "generate", help="predict and save all upcoming matches; run it after every import"
+    )
     table = commands.add_parser("table", help="show the league table of a season")
     table.add_argument("league", choices=LEAGUE_CODES)
     table.add_argument("season", type=int, help="start year, for example 2023 for 2023/24")
@@ -112,7 +136,10 @@ def run_command(arguments: argparse.Namespace) -> int:
             print_table(session, arguments.league, arguments.season)
             return 0
         try:
-            print_upcoming(session, arguments.league, arguments.limit, arguments.save)
+            if arguments.command == "generate":
+                generate(session, LEAGUE_CODES, datetime.now(UTC))
+            else:
+                print_upcoming(session, arguments.league, arguments.limit, arguments.save)
         except InsufficientDataError as error:
             print(f"Error: {error}", file=sys.stderr)
             return 1

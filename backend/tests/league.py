@@ -1,11 +1,14 @@
 """An invented league with random scores, for tests of features and models."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
 import pandas as pd
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.features.matches import make_matches
+from app.models import DataSource, League, Match, MatchStatus, Season, Team, ValidationStatus
 
 START = datetime(2020, 8, 1, 15, 0, tzinfo=UTC)
 
@@ -61,3 +64,47 @@ def make_league_with_promotion(seasons: int = 4, seed: int = 1) -> pd.DataFrame:
     for column in ("home_team_id", "away_team_id"):
         matches[column] = matches[column].mask(matches[column] == 8, replacement)
     return matches
+
+
+def save_league(session: Session, code: str) -> datetime:
+    """Save an invented league whose last ten matches have not been played.
+
+    Return the moment just before the first of them.
+    """
+    matches = make_league()
+    source = session.scalars(select(DataSource).where(DataSource.code == "test-source")).first()
+    source = source or DataSource(code="test-source", name="Test")
+    league = League(code=code, name=f"League {code}", country="Testland")
+    teams = {
+        number: Team(name=f"Team {number} of {code}", country="Testland") for number in range(1, 9)
+    }
+    session.add_all([source, league, *teams.values()])
+    session.flush()
+    seasons = {
+        year: Season(
+            league_id=league.id,
+            label=f"{year}/{year - 1999}",
+            start_date=date(year, 8, 1),
+            end_date=date(year + 1, 5, 31),
+        )
+        for year in (2020, 2021, 2022)
+    }
+    session.add_all(seasons.values())
+    session.flush()
+    for position, row in enumerate(matches.itertuples()):
+        played = position < len(matches) - 10
+        session.add(
+            Match(
+                season_id=seasons[row.season].id,
+                home_team_id=teams[row.home_team_id].id,
+                away_team_id=teams[row.away_team_id].id,
+                kickoff_at=row.kickoff_at.to_pydatetime(),
+                status=MatchStatus.FINISHED if played else MatchStatus.SCHEDULED,
+                home_goals=int(row.home_goals) if played else None,
+                away_goals=int(row.away_goals) if played else None,
+                validation_status=ValidationStatus.VERIFIED if played else ValidationStatus.PENDING,
+                data_source_id=source.id,
+            )
+        )
+    session.flush()
+    return matches["kickoff_at"].iloc[-10].to_pydatetime() - timedelta(minutes=1)

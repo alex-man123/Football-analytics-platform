@@ -106,6 +106,14 @@ def mean_interval(
     return float(values.mean()), float(low), float(high)
 
 
+def compare_losses(losses: np.ndarray, other: np.ndarray) -> dict[str, object]:
+    """Is a model better than another one on the same matches? Often the data cannot tell."""
+    difference, low, high = mean_interval(losses - other)
+    # A lower loss is better.
+    verdict = "better" if high < 0 else "worse" if low > 0 else "not_clear"
+    return {"difference": difference, "low": low, "high": high, "verdict": verdict}
+
+
 def check_input(probabilities: np.ndarray, results: np.ndarray) -> None:
     if len(probabilities) == 0 or len(probabilities) != len(results):
         raise ValueError("Metrics need the same number of predictions and results, at least one")

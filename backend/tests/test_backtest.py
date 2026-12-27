@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from app.evaluation import tuning
-from app.evaluation.backtest import backtest, evaluate, result_losses
+from app.evaluation.backtest import backtest, evaluate, market_losses, result_losses
 from app.evaluation.splits import (
     EARLIER_SEASONS,
     HOLDOUT_SEASONS,
@@ -20,6 +20,7 @@ from app.evaluation.splits import (
 from app.evaluation.tuning import Losses, choose, combinations, gain_per_league, measure
 from app.features.matches import known_matches
 from app.models import DatasetSplit
+from app.predictions.base import PredictionModel
 from app.predictions.dixon_coles import DixonColesModel
 from app.predictions.elo import EloModel
 from app.predictions.poisson import PoissonModel
@@ -158,8 +159,39 @@ def test_evaluation_covers_the_markets_of_each_model() -> None:
     goals = evaluate(backtest(results, DixonColesModel(), [2022]))
     elo = evaluate(backtest(results, EloModel(), [2022]))
 
-    assert list(goals) == ["1x2", "over_under_2.5", "both_teams_to_score", "exact_score"]
+    assert list(goals) == [
+        "1x2",
+        "over_under_0.5",
+        "over_under_1.5",
+        "over_under_2.5",
+        "over_under_3.5",
+        "both_teams_to_score",
+        "exact_score",
+    ]
     assert list(elo) == ["1x2"]
+
+
+@pytest.mark.parametrize("model", [DixonColesModel(), EloModel()])
+def test_losses_per_match_agree_with_the_metrics(model: PredictionModel) -> None:
+    predictions = backtest(make_league(), model, [2022])
+    metrics, losses = evaluate(predictions), market_losses(predictions)
+
+    assert list(losses) == list(metrics)
+    for market, values in losses.items():
+        assert len(values) == len(predictions)
+        assert values.mean() == pytest.approx(metrics[market]["log_loss"])
+
+
+def test_every_goal_line_is_measured_against_its_own_total() -> None:
+    """The observed share of matches over each line, counted here directly from the scores."""
+    predictions = backtest(make_league(), DixonColesModel(), [2022])
+    goals = predictions["home_goals"] + predictions["away_goals"]
+    metrics = evaluate(predictions)
+
+    for line in (0.5, 1.5, 2.5, 3.5):
+        rows = metrics[f"over_under_{line}"]["calibration"]
+        observed = sum(row["observed"] * row["count"] for row in rows) / len(predictions)
+        assert observed == pytest.approx((goals > line).mean())
 
 
 def test_backtest_is_reproducible() -> None:

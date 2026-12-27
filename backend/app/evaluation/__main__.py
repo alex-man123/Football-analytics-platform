@@ -10,9 +10,15 @@ from sqlalchemy.orm import Session
 
 from app.data.catalog import LEAGUES
 from app.db.engine import get_engine
-from app.evaluation.backtest import evaluate, result_losses
-from app.evaluation.comparison import label, models_to_compare, run_backtests, save_evaluation
-from app.evaluation.metrics import log_losses, mean_interval
+from app.evaluation.backtest import evaluate, market_losses, result_losses
+from app.evaluation.comparison import (
+    label,
+    models_to_compare,
+    run_backtests,
+    save_comparisons,
+    save_evaluation,
+)
+from app.evaluation.metrics import compare_losses, log_losses, mean_interval
 from app.evaluation.splits import (
     EARLIER_SEASONS,
     SPLIT_SEASONS,
@@ -34,6 +40,7 @@ from app.evaluation.tuning import (
 )
 from app.features.matches import load_results
 from app.models import DatasetSplit
+from app.predictions.markets import GOAL_LINES
 from app.predictions.tuned import TUNED_ELO, TUNED_GOALS
 
 LEAGUE_CODES = [league.code for league in LEAGUES]
@@ -130,7 +137,7 @@ def print_comparison(session: Session, split: DatasetSplit, save: bool) -> None:
         print_table({name: rows[chosen] for name, rows in predictions.items()})
 
     goal_models = {name: rows for name, rows in predictions.items() if "over_2_5" in rows}
-    for market in ("over_under_2.5", "both_teams_to_score"):
+    for market in (*(f"over_under_{line}" for line in GOAL_LINES), "both_teams_to_score"):
         print(f"\nAll matches, {market}")
         print_table(goal_models, market)
     print("\nAll matches, exact score: Log Loss, how often the top score was right, goals")
@@ -160,6 +167,13 @@ def print_comparison(session: Session, split: DatasetSplit, save: bool) -> None:
             log_losses(predictions[key]["score_probability"].to_numpy()) for key in (name, other)
         ]
         print_difference(name, other, losses[0] - losses[1])
+    print("The same against the reference, for every market of the main model")
+    for market, losses in market_losses(predictions[current[0]]).items():
+        found = compare_losses(losses, market_losses(predictions[reference])[market])
+        print(
+            f"  {market:<20} {found['difference']:+.4f} [{found['low']:+.4f}, "
+            f"{found['high']:+.4f}] {found['verdict']}"
+        )
 
     for name in current:
         print(f"\nCalibration of {name}, 1X2: predicted, observed, count")
@@ -173,7 +187,8 @@ def print_comparison(session: Session, split: DatasetSplit, save: bool) -> None:
             save_evaluation(session, model, predictions[name], split)
             for name, model in models.items()
         )
-        print(f"\nSaved: {rows} evaluation results")
+        rows += save_comparisons(session, models, predictions, split)
+        print(f"\nSaved: {rows} new evaluation results. Earlier ones are never changed")
 
 
 def print_table(predictions: dict[str, pd.DataFrame], market: str = "1x2") -> None:
@@ -205,7 +220,7 @@ def parse_arguments() -> argparse.Namespace:
     commands.add_parser("promoted", help="compare strategies for promoted teams")
     compare = commands.add_parser("compare", help="evaluate the frozen models")
     compare.add_argument("split", type=DatasetSplit, choices=list(DatasetSplit))
-    compare.add_argument("--save", action="store_true", help="save the metrics in the database")
+    compare.add_argument("--save", action="store_true", help="add the metrics not saved yet")
     return parser.parse_args()
 
 

@@ -8,6 +8,7 @@ import pytest
 from app.evaluation.metrics import (
     calibration_error,
     calibration_table,
+    compare_losses,
     event_metrics,
     log_losses,
     mean_interval,
@@ -115,3 +116,22 @@ def test_interval_shows_whether_a_difference_is_clear() -> None:
     assert mean_interval(clear) == mean_interval(clear)
     _, low, high = mean_interval(unclear)
     assert low < 0 < high
+
+
+def test_verdict_needs_an_interval_without_zero() -> None:
+    random = np.random.default_rng(3)
+    other = random.uniform(0.5, 1.5, 400)
+    noise = random.normal(0, 0.5, 400)
+
+    better = compare_losses(other - 0.3 + noise, other)
+    worse = compare_losses(other + 0.3 + noise, other)
+    # A small gain that the noise could explain is not called a gain.
+    unclear = compare_losses(other - 0.01 + noise - noise.mean(), other)
+
+    assert (better["verdict"], worse["verdict"]) == ("better", "worse")
+    assert better["high"] < 0 < worse["low"]
+    assert unclear["difference"] == pytest.approx(-0.01)
+    assert unclear["low"] < 0 < unclear["high"]
+    assert unclear["verdict"] == "not_clear"
+    # The same losses are never better or worse.
+    assert compare_losses(other, other)["verdict"] == "not_clear"
