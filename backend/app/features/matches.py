@@ -4,7 +4,7 @@ import hashlib
 from datetime import datetime, timedelta
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy.orm import Session
 
 from app.models import League, Match, MatchStatus, Season, ValidationStatus
@@ -36,6 +36,18 @@ def load_results(session: Session, league_code: str) -> pd.DataFrame:
         league_code,
         Match.status == MatchStatus.FINISHED,
         Match.validation_status == ValidationStatus.VERIFIED,
+    )
+
+
+def result_is_disputed() -> ColumnElement[bool]:
+    """Condition for matches with a reported result that load_results leaves out.
+
+    The import decides this, from the reports alone. Neither the date of the match nor the
+    current time matters: the result may belong to a match that was moved to a later day.
+    """
+    return and_(
+        Match.status == MatchStatus.FINISHED,
+        Match.validation_status != ValidationStatus.VERIFIED,
     )
 
 

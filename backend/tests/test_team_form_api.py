@@ -163,6 +163,21 @@ def test_unverified_results_are_not_used(api: TestClient, matches: InventedMatch
     assert answer["missing_results"] == 1
 
 
+def test_result_of_a_moved_match_is_missing_from_the_form(
+    api: TestClient, matches: InventedMatches
+) -> None:
+    """The match was played, but one provider now gives it a later date."""
+    matches.add("Us", "A", START, (1, 0))
+    matches.add("Us", "B", NOW + 30 * DAY, (5, 0), validation=ValidationStatus.CONFLICT)
+    matches.add("C", "D", NOW + 30 * DAY, (5, 0), validation=ValidationStatus.CONFLICT)
+
+    answer = form(api, matches)
+
+    assert (answer["overall"]["matches"], answer["missing_results"]) == (1, 1)
+    # Nobody can say whether it had been played at an earlier moment.
+    assert form(api, matches, NOW - DAY)["missing_results"] == 0
+
+
 def test_missing_results_are_reported(api: TestClient, matches: InventedMatches) -> None:
     matches.add("Us", "A", START, (1, 0))
     matches.add("B", "Us", NOW - 10 * DAY)

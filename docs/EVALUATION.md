@@ -156,7 +156,7 @@ Measured on 2026-12-27 with the same frozen models. Nothing was changed because 
 | 2.5 | 0.6911 | 0.6835 | -0.008 [-0.018, +0.003] | not clear |
 | 3.5 | 0.5909 | 0.5871 | -0.004 [-0.015, +0.007] | not clear |
 
-On the validation season, lines 2.5 (-0.017 [-0.031, -0.002]) and 3.5 (-0.018 [-0.034, -0.002]) were clearly better than the reference. The holdout does not confirm it, so the honest verdict is *not clear* for all four lines.
+On the validation season, lines 2.5 (-0.017 [-0.031, -0.002]) and 3.5 (-0.018 [-0.034, -0.002]) were clearly better than the reference. These two results also stop being clear when the number of comparisons is taken into account (Holm correction). The holdout does not confirm them, so the verdict is *not clear* for all four lines.
 
 Dixon-Coles expected 2.76 goals per match, and 2.75 were scored. Share of the low scores:
 
@@ -189,12 +189,24 @@ In the 87 matches where a team had fewer than 8 recent matches, Dixon-Coles had 
 
 ## What the results mean
 
-1. All three models know something real about the teams. They beat the reference clearly on 1X2 and exact scores, in both leagues and all seasons.
-2. The three models are equally good on 1X2. The data does not name a winner.
-3. The Dixon-Coles correction changes almost nothing in these leagues. Rho stayed between -0.05 and +0.05 in 2023/24.
-4. Tuning helped less than validation suggested: 0.002 to 0.003 instead of 0.008 to 0.015, and the gain is not clear. This is the usual optimism of choosing on one season, and the reason for keeping a holdout.
+### Conclusions from the holdout
+
+Only these say something about matches that the models had not seen.
+
+1. All three models know something real about the teams. They beat the reference clearly on 1X2, and their Log Loss is lower in each league and season of the holdout. The two goal models also beat it clearly on exact scores.
+2. The three models cannot be told apart on 1X2. The data does not name a winner.
+3. The Dixon-Coles correction makes no clear difference: 0.0002 against Poisson on 1X2.
+4. Tuning made no clear difference either: the Log Loss is 0.002 to 0.003 lower.
 5. For "both teams to score", no model is better than the reference. Do not present this market as informative.
 6. For Over/Under, the models are slightly better than the reference on every line, but chance could explain it. Show these markets together with their verdict.
+
+### Observations from the validation season
+
+This season was used to choose the settings. Its results explain the choices, but they are not evidence of performance on unseen matches.
+
+- Tuning lowered the Log Loss by 0.008 to 0.015, several times more than on the holdout. This is the usual optimism of choosing on one season, and the reason for keeping a holdout.
+- Rho stayed between -0.05 and +0.05 in 2023/24, so the Dixon-Coles correction was small there.
+- The Over/Under lines 2.5 and 3.5 looked clearly better than the reference. The holdout does not confirm it.
 
 ## Limitations
 

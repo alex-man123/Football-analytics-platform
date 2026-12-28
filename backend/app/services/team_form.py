@@ -6,7 +6,7 @@ import pandas as pd
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.features.matches import load_results, make_matches
+from app.features.matches import load_results, make_matches, result_is_disputed
 from app.features.team_form import describe_form
 from app.models import League, Match, Season, Team
 from app.schemas.matches import TeamName
@@ -39,6 +39,9 @@ def read_team_form(
         # With only a date, the match has surely started only when that day is over.
         and_(~Match.kickoff_confirmed, Match.kickoff_at <= before - timedelta(days=1)),
     )
+    if before >= now:
+        # A reported result means that the match was played, even if it now has a later date.
+        started = or_(started, result_is_disputed())
     return TeamFormAnswer(
         team=TeamName(id=team.id, name=team.name),
         before=before,

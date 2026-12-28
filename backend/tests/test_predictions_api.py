@@ -267,6 +267,38 @@ def test_conflicts_make_predictions_outdated(session: Session, read: Read, now: 
         assert judge(item["prediction"]) == ("outdated", ["conflicting_results"], "reduced")
 
 
+def test_conflict_with_a_later_date_appears_after_the_prediction(
+    session: Session, read: Read, now: datetime
+) -> None:
+    """One provider reported the result. Later, another one moves the match to a future day."""
+    match = newest_result(session)
+    save_league(session, "beta")
+    generate(session, ["beta"], now)
+    original = match.kickoff_at
+
+    def shown(league: str, seconds: int) -> set[tuple[str, tuple[str, ...], str]]:
+        items = read(f"?league={league}", at=now + timedelta(seconds=seconds))["items"]
+        assert len(items) == 10
+        answers = [judge(item["prediction"]) for item in items]
+        return {(state, tuple(reasons), confidence) for state, reasons, confidence in answers}
+
+    assert shown("alpha", 0) == {("current", (), "normal")}
+
+    match.validation_status = ValidationStatus.CONFLICT
+    match.kickoff_at = now + timedelta(days=60)
+    session.flush()
+    reasons = ("results_changed", "conflicting_results")
+    assert shown("alpha", 1) == {("superseded", reasons, "reduced")}
+    generate(session, ["alpha", "beta"], now + timedelta(seconds=2))
+    assert shown("alpha", 3) == {("outdated", ("conflicting_results",), "reduced")}
+    assert shown("beta", 3) == {("current", (), "normal")}
+
+    match.validation_status, match.kickoff_at = ValidationStatus.VERIFIED, original
+    session.flush()
+    generate(session, ["alpha", "beta"], now + timedelta(seconds=4))
+    assert shown("alpha", 5) == {("current", (), "normal")}
+
+
 def test_missing_results_make_predictions_outdated(
     session: Session, read: Read, now: datetime
 ) -> None:

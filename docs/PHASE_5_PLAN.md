@@ -104,11 +104,12 @@ Alternative: calculate at each request. It is fast enough, but nobody could late
 |---|---|---|
 | 1X2 | Clearly better than the reference; no clear difference between models | "Better than the base rate. Dixon-Coles, Poisson and Elo perform about the same." |
 | Exact score | Clearly better than the reference | "Better than the base rate. 0-0 is overestimated and 1-1 underestimated." |
-| Over/Under 2.5 | Not clear | "No clear advantage over the base rate." |
-| Over/Under 0.5, 1.5, 3.5 | Not evaluated yet | "Not evaluated." |
-| BTTS | Not better | "No better than the base rate." |
+| Over/Under 0.5, 1.5, 2.5, 3.5 | Not clear. The lines 0.5, 1.5 and 3.5 were evaluated in step 5.3 | "No clear advantage over the base rate." |
+| BTTS | Not clear | "No clear advantage over the base rate." |
 
-The verdicts must come from saved data, but only the metrics are saved today, not the intervals. Step 5.3 saves them for all matches of a split together; the table already allows results without a league and season. Step 5.3 also evaluates the three missing goal lines. Both only measure the frozen models. They must not lead to new settings.
+The verdicts come from saved data: step 5.3 saved the intervals and verdicts for all matches of a split together. They only measure the frozen models, and must not lead to new settings.
+
+**The interface uses only the holdout verdicts** (`split=holdout`, the default of `/models/performance`). The settings were chosen on the validation season, so its verdicts are not proof that the models work on other matches. If validation results are ever shown, they are labelled as such.
 
 ## 6. Mathematical predictions and LLM explanations
 
@@ -126,9 +127,11 @@ One service, `services/freshness.py`, decides for the whole application. For eac
 - `status`: `current` or `outdated`
 - `latest_result_at`: kick-off of the newest known result
 - `last_import_at`: last import, per provider
-- `missing_results`: matches that should have a result, but do not
+- `missing_results`: matches that should have a result that can be used, but do not
 
 A league is `outdated` when a match has no result 24 hours after its kick-off. The limit is configurable.
+
+A result in conflict also counts in `missing_results`, and makes the league `outdated` immediately, without the 24 hours. The date of the match does not matter, not even a future one. The import decides what is in conflict, from the reports alone, so the state does not change just because time passes. It ends when an import brings reports that agree. The predictions of the league get the reason `conflicting_results` and low confidence. `/data-quality` and the page of the match explain the conflict.
 
 - The state is calculated when the page is read, not when the prediction was made. A prediction can become outdated without anyone changing it.
 - Outdated predictions are shown under the heading "Not current", with the date of the latest result, a warning and low confidence. The Dashboard does not present them as current predictions.

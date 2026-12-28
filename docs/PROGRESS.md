@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Current phase
 
@@ -15,7 +15,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.0 — Synchronise | Finished |
 | 5.1 — API foundation | Finished |
 | 5.2 — Matches and quality | Finished |
-| 5.3 — Predictions and models | Implemented, waiting for the owner's review |
+| 5.3 — Predictions and models | Implemented; a correction after the review waits for the owner's approval |
 | 5.4 — Backtesting API | Not started |
 | 5.5 — Frontend foundation | Not started |
 | 5.6 — Fixtures and Match Analysis | Not started |
@@ -45,7 +45,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.0: Phase 4 is in `main` through pull request #2; local `main` updated, branch created, documents corrected
 - [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`. The owner merged steps 5.0 and 5.1 into `main` through pull request #3
 - [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`. The owner merged it into `main` through pull request #4
-- [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup
+- [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup. The owner merged it into `main` through pull request #5
+- [ ] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). Waits for the owner's approval
 
 ### Phase 4
 
@@ -108,7 +109,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
 - [ ] Phase 5, steps 5.4 to 5.8
-- [ ] Optional backlog: save failed imports (issue 35)
+- [ ] Before steps 5.6 and 5.7: issues 39, 40 and 41, found in the review of step 5.3
+- [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
 ## Phase 0 audit findings
@@ -224,6 +226,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-27 | For predictions, a result is missing from the kick-off on. The freshness of a league allows 24 hours | A prediction must never look more current than it is |
 | 2026-12-27 | Evaluation results are only added. A different result for a saved row stops the command | The official results must not change silently |
 | 2026-12-27 | Verdicts are saved only over all matches of a split | One league and season has too few matches |
+| 2026-12-28 | Owner: a result is also in conflict when another provider gives the match another day, even with the same score. The import decides it, not the current time | The first correction compared the date with the current time, so the warning disappeared when the new date passed |
+| 2026-12-28 | "Another day" means more than 12 hours between two confirmed times, or different days in UTC when a time is missing | Different hours or a wrong time zone change less, a match moved to another day usually more |
+| 2026-12-28 | A conflict counts immediately, without the 24 hours that a late result gets | Waiting does not settle a conflict |
+| 2026-12-28 | Conclusions about the models come only from the holdout. The validation season chose the settings, so its verdicts are not proof | The clear Over/Under verdicts of the validation season are not confirmed by the holdout |
 | 2026-12-27 | Owner: a conflict has no endpoint of its own; failed imports get no table for now | The warnings and `/data-quality` show the conflicts. Saving failed imports is optional |
 
 ## Known issues and risks
@@ -236,7 +242,7 @@ State of the repository and computer before Phase 1.
 | 4 | Team names differ between seasons of the same provider | **Resolved:** `teams.json` and `team_external_mappings` | 2 |
 | 5 | OpenFootball has no match IDs or team IDs | **Resolved:** key built from competition, season and team names | 2 |
 | 6 | OpenFootball times have no time zone, but storage must be UTC | **Resolved:** times are local; confirmed against an independent source | 2 |
-| 7 | OpenFootball lags on 2026/27 results | **Open:** 211 played matches have no result yet. football-data.org refuses match data without a key (HTTP 403) | 2 |
+| 7 | OpenFootball lags on 2026/27 results | **Open:** 221 played matches have no result yet, checked on 2026-12-27. football-data.org refuses match data without a key (HTTP 403) | 2 |
 | 8 | Elo alone gives no goals, exact scores or Over/Under, and needs a rule for draws | **Resolved:** Elo gives only 1X2; the draw method is in spec §8.2 | 3 |
 | 9 | Promoted-team strategy 1 needs second-tier results, which are outside the initial competitions | Not evaluated; the other four strategies were | 4 |
 | 10 | Validation holds one season, so only 6 promoted teams, for comparing 5 strategies | **Accepted:** intervals are reported, and two more seasons were added for comparison | 4 |
@@ -247,7 +253,7 @@ State of the repository and computer before Phase 1.
 | 15 | Starlette's test client warns that `httpx` is deprecated in favour of `httpx2` | Keep `httpx`, as the spec requires; review when upgrading FastAPI | 5 |
 | 16 | The football-data.org provider was written from the documentation and never used with real answers | Check it as soon as a key exists | 2 |
 | 17 | It is not known whether the free football-data.org plan includes past seasons | Only the current season is imported by default | 2 |
-| 18 | A conflict can be seen, but not settled by hand | Add a command when the first real conflict appears | 2 |
+| 18 | A conflict can be seen, but not settled by hand. A conflict about the day or the status ends when the reports agree. Different scores stay in conflict even if a provider corrects its score | Add a command when the first real conflict appears | 2 |
 | 19 | 10 historical kick-off times differ by 5 to 30 minutes from an independent source | Accepted: the dates and the order of match days are not affected | 3 |
 | 20 | Promoted teams start as average teams in both models, which is probably too optimistic | **Resolved:** both kinds of models now start them below the average | 4 |
 | 21 | In 2023/24, the Poisson model expected 2.9 goals per Premier League match, but 3.3 were scored | **Resolved:** a feature of that season. On the holdout, 2.76 goals were expected and 2.75 scored | 4 |
@@ -267,12 +273,36 @@ State of the repository and computer before Phase 1.
 | 35 | Failed imports are not saved, so the API cannot say that the last import failed. It shows only the date of the last success | Optional backlog. The owner decided on 2026-12-27 not to add a table now | 5 |
 | 36 | Every change in the results adds up to 1,260 predictions, about 3.7 MB | Accepted: the history is needed, and one import per round adds little | 5 |
 | 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. The interface should show the size of the difference too | 5 |
+| 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Corrected in two steps, waiting for approval.** The first correction depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
+| 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | Backlog: before step 5.6, and before any new model version | 5 |
+| 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | Backlog: before step 5.6 | 5 |
+| 41 | The list of predictions does not say why a `current` prediction has low confidence. The reason, a team with few recent matches, is only in the answer for one match | Backlog: before step 5.7 | 5 |
+| 42 | Without new results, a prediction stays `current` and `generate` does not renew it, although old matches lose weight. The same calculation differs by up to 1.7 percentage points after 30 days and 3.2 after 90. Elo does not change | Backlog. It matters mostly during the summer break | 5 |
+| 43 | When matches without a result are postponed, a prediction becomes `current`, but its saved text still says "not up to date" until the next `generate` | Backlog | 5 |
+| 44 | On the day of a match without a confirmed time, the predictions of the league become `outdated` at 00:00 UTC, before the match can have started. All 210 future La Liga matches have only a date | Backlog. Solved by the times from football-data.org | 5 |
+| 45 | The rule about days is strict. If one provider keeps the old date of a match that was moved, a correct result is in conflict and is not used until that provider corrects the date. How often this happens is not known | Count the conflicts at the first real football-data.org import, on a copy, before using it for predictions | 5 |
+| 46 | A report that the import refuses, for example with a date outside the season, takes no part in the comparison. The result stays verified; the refused report is listed under `issues` in `/data-quality` | Accepted: a refused report is not trusted, and it is not hidden | 5 |
+| 47 | If another provider gives a later hour, up to 12 hours, the result is not used until 3 hours after that hour. No warning says so | Accepted: it ends by itself in less than a day | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.3, correction after the review, run on 2026-12-28
+
+Tested only in a separate container. The real database was only read. The second provider is simulated, because football-data.org has not been used with a real key.
+
+| Check | Result |
+|---|---|
+| `pytest` | 706 passed; 46 more than before the two corrections |
+| `tests/test_disputed_results.py`: 26 tests, from the import to every endpoint that depends on a result | Pass. 16 fail on the code in `main` and 13 on the first correction |
+| Deliberate mistakes put into copies of the code | 33 of 33 found by the tests |
+| Newest Premier League result on a copy of the real data, given another day by a second provider through the import | In conflict, not used, and all upcoming predictions of the league have the warning and low confidence, for a new date in the future, already past, and 21 days later. La Liga does not get the conflict warning. When the provider agrees again, everything returns to the earlier state |
+| The 1,260 saved predictions, calculated again | Identical probabilities, markets, diagnostics and warnings |
+| `generate` and `compare --save` on the copy | Nothing new to save |
+| `npm run build`, `alembic check` | Passed; no migration needed |
 
 ### Step 5.3, run on 2026-12-27
 
