@@ -47,7 +47,10 @@ def label(model: PredictionModel) -> str:
 
 
 def run_backtests(
-    models: dict[str, PredictionModel], results: dict[str, pd.DataFrame], seasons: Iterable[int]
+    models: dict[str, PredictionModel],
+    results: dict[str, pd.DataFrame],
+    seasons: Iterable[int],
+    workers: int | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Predictions of every model for all leagues, with the columns league and promoted."""
     seasons = tuple(seasons)
@@ -56,8 +59,9 @@ def run_backtests(
         for model in models.values()
         for league, matches in results.items()
     ]
-    # Half of the processor, so that the computer stays usable.
-    workers = min(max((os.cpu_count() or 2) // 2, 1), len(tasks))
+    if workers is None:
+        # Half of the processor, so that the computer stays usable.
+        workers = min(max((os.cpu_count() or 2) // 2, 1), len(tasks))
     if workers == 1:
         parts = [run_backtest(task) for task in tasks]
     else:
@@ -117,16 +121,26 @@ def save_comparisons(
     predictions: dict[str, pd.DataFrame],
     split: DatasetSplit,
 ) -> int:
-    """Save the metrics of all matches of a split together, with a verdict on each market.
-
-    Every model is compared with the reference. The models in use are also compared with
-    each other. Return the number of new rows.
-    """
+    """Save the metrics of all matches of a split together. Return the number of new rows."""
     for rows in predictions.values():
         check_split(rows, split)
+    return sum(
+        add_results(session, models[name], split, [(None, predictions[name], metrics)])
+        for name, metrics in compare_models(models, predictions).items()
+    )
+
+
+def compare_models(
+    models: dict[str, PredictionModel], predictions: dict[str, pd.DataFrame]
+) -> dict[str, dict[str, dict[str, object]]]:
+    """Metrics over all matches of each model and market, with a verdict on each market.
+
+    Every model is compared with the reference. The models in use are also compared with
+    each other.
+    """
     losses = {name: market_losses(rows) for name, rows in predictions.items()}
     in_use = [label(model) for model in create_models()]
-    count = 0
+    compared = {}
     for name, model in models.items():
         others = [
             other
@@ -143,8 +157,8 @@ def save_comparisons(
                 for other in others
                 if market in losses[other]
             ]
-        count += add_results(session, model, split, [(None, predictions[name], metrics)])
-    return count
+        compared[name] = metrics
+    return compared
 
 
 def check_split(predictions: pd.DataFrame, split: DatasetSplit) -> None:

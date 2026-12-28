@@ -30,6 +30,8 @@ ENDPOINTS = [
     "predictions/1",
     "models",
     "models/performance",
+    "backtesting/runs",
+    "backtesting/runs/1",
 ]
 
 
@@ -191,10 +193,15 @@ def test_errors_are_documented(client: TestClient) -> None:
         "predictions/{match_id}": {"200", "404", "422", "503"},
         "models": {"200", "422", "503"},
         "models/performance": {"200", "404", "422", "503"},
+        "backtesting/runs": {"200", "422", "503"},
+        "backtesting/runs/{run_id}": {"200", "404", "422", "503"},
+        "POST backtesting/runs": {"202", "404", "409", "422", "500", "503"},
     }.items():
-        responses = document["paths"][f"/api/v1/{endpoint}"]["get"]["responses"]
+        method, _, path = endpoint.rpartition(" ")
+        operation = document["paths"][f"/api/v1/{path}"][method.lower() or "get"]
+        responses = operation["responses"]
         assert set(responses) == expected
-        for status in expected - {"200"}:
+        for status in expected - {"200", "202"}:
             schema = responses[status]["content"]["application/json"]["schema"]
             assert schema == {"$ref": "#/components/schemas/ErrorResponse"}
     # The default error format of FastAPI is not used anywhere.

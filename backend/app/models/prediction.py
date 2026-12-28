@@ -66,6 +66,17 @@ class Prediction(Base):
 class EvaluationResult(CreatedAtMixin, Base):
     __tablename__ = "evaluation_results"
     __table_args__ = (
+        # Results over all matches have no league and season. PostgreSQL normally treats
+        # empty values as different, so without this option they could be duplicated.
+        UniqueConstraint(
+            "model_version_id",
+            "league_id",
+            "season_id",
+            "dataset_split",
+            "market",
+            name="uq_evaluation_results_scope",
+            postgresql_nulls_not_distinct=True,
+        ),
         CheckConstraint("period_end >= period_start", name="period_in_order"),
         CheckConstraint("sample_size > 0", name="sample_not_empty"),
     )

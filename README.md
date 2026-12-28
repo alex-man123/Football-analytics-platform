@@ -237,6 +237,9 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 | `GET /api/v1/predictions/{match_id}` | All markets of one match from each model, with the data they are based on |
 | `GET /api/v1/models` | Saved model versions, with their role, settings and training information |
 | `GET /api/v1/models/performance?split=&league=&season=&market=` | Results on past seasons. `split` is `holdout` (default) or `validation`. Without league and season: over all matches, with verdicts |
+| `POST /api/v1/backtesting/runs` | Starts an evaluation on past seasons. Answers `202` at once, with the address of the run in the `Location` header |
+| `GET /api/v1/backtesting/runs?limit=&offset=` | Earlier runs, from the newest, in pages, without results |
+| `GET /api/v1/backtesting/runs/{run_id}` | One run: its state and, when it is completed, its results |
 
 A page has at most 100 items (20 by default) and also gives the total number.
 
@@ -256,6 +259,18 @@ The API never calculates a prediction. It shows the saved one and, for each requ
 `state_reasons` gives every reason. Only a `current` prediction can have normal confidence. Here a result is missing from the kick-off on, without the 24 hours that a league gets.
 
 A verdict in `/models/performance` is `better`, `worse` or `not_clear`. It is `not_clear` when the 95% interval of the difference contains zero. Judge the models only by the `holdout`: the `validation` season was used to choose their settings, so its verdicts can be too optimistic.
+
+A backtest repeats the evaluation of the models in use, with their frozen settings:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/backtesting/runs -Method Post -ContentType application/json -Body '{"split": "holdout", "models": ["elo"], "leagues": ["la-liga"]}'
+```
+
+- `split` is `holdout` or `validation`. Without `models` and `leagues`, all of them are used. The reference model is always added.
+- A complete run takes less than a minute, in a separate process. Only one can run at a time; another request gets `409`.
+- `status` is `pending`, `running`, `completed` or `failed`. A run stops with the API and is then `failed`, with the error type `interrupted`.
+- The results never replace the official ones in `/models/performance`. The same data and model versions give the same numbers, so a repeated run is not a new proof.
+- `fingerprint` changes when any result used has changed. That explains why two runs can differ.
 
 The API never contacts a data provider. Without a football-data.org key it works with the saved data. `/data-quality` shows only what is known about each provider, never whether it answers now or accepts the key:
 
