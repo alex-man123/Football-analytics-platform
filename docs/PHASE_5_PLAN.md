@@ -83,7 +83,13 @@ Shared components: `Layout`, `FreshnessBanner`, `LoadingState`, `ErrorState`, `E
 
 ## 4. Database
 
-**Migration `0003`** adds one table, `backtest_runs`: status, request, results, error type, and the creation, start and end times. It is needed because a run lasts longer than a request, and its state must survive a restart.
+**Migration `0003`** (step 5.4) makes two changes. First, it adds one table, `backtest_runs`: status, request, results, error type, and the creation, start and end times. It is needed because a run lasts longer than a request, and its state must survive a restart.
+
+Second, it adds a **unique constraint to `evaluation_results`**, approved by the owner on 2026-12-28. Today only the code prevents duplicates; the database would accept them. There are none.
+
+- One row for each model version, league, season, split and market.
+- The results over all matches have no league and season. PostgreSQL normally treats empty values as different, so the constraint must use `NULLS NOT DISTINCT`. Without it, exactly these rows would not be protected.
+- The saved results do not change. If there were duplicates, the migration would stop and delete nothing.
 
 No other schema change. `external_id`, `source_payload` and `imported_at` stay in `matches`.
 
@@ -196,9 +202,10 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 **5.3 — Predictions and models.** `generate` command, `/predictions`, `/predictions/{id}`, `/models`, `/models/performance`, verdicts, missing goal lines.
 - Accepted when: API probabilities equal the saved ones; every prediction has its model, version, generation time, warnings and uncertainty; outdated ones are never marked as current; the known evaluation results stay identical.
+- **Finished on 2026-12-28.** All four criteria are met. The full warnings are in `/predictions/{id}`; the list shows the state, its reasons and the confidence. Issues 39 to 44 of `PROGRESS.md` stay open: 39 and 40 before step 5.6, 41 before step 5.7, and 42 to 44 in the backlog.
 
-**5.4 — Backtesting API.** Migration `0003`, the three endpoints, the separate process.
-- Accepted when: a run gives the same numbers as the command line; custom settings and 2026/27 are refused; the official results do not change; the migration can be applied and reverted.
+**5.4 — Backtesting API.** Migration `0003` with the new table and the unique constraint, the three endpoints, the separate process.
+- Accepted when: a run gives the same numbers as the command line; custom settings and 2026/27 are refused; the official results do not change; the database refuses a duplicate evaluation result, also for the results over all matches; the migration can be applied and reverted.
 
 **5.5 — Frontend foundation.** Routes, typed client, layout, shared states, freshness banner, test tools.
 - Accepted when: types match the backend; loading, error, empty and outdated states are tested; the layout works on a phone and on a desktop.
@@ -222,11 +229,12 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 ## Decisions of the owner
 
-All four were approved on 2026-12-25.
+The first four were approved on 2026-12-25, the fifth on 2026-12-28.
 
 1. **New dependencies.** Recharts is already approved in the specification. New ones: `react-router` for the pages; for development only, `vitest`, `@testing-library/react`, `jsdom`, `@playwright/test` and `openapi-typescript`. Each one is installed only in the step that needs it.
 2. **New table `backtest_runs`**, with the state and results of each run.
 3. **Outdated predictions** are shown with a visible label. They must never be confused with current predictions.
 4. **Predictions are saved, then read**, for the reasons in section 4.
+5. **Unique constraint on `evaluation_results`**, in migration `0003` of step 5.4.
 
 The owner also asked for this order in every step: check the requirements, implement, test, present the changes and results, and only then commit and push.

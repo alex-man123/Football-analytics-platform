@@ -232,7 +232,13 @@ All timestamps must be stored consistently in UTC.
 
 - Results come from OpenFootball first, kick-off times from football-data.org first. A confirmed time wins over a date without a time.
 - A match is *verified* when it has a valid result and no provider contradicts it. One provider is enough.
-- Different results, a cancelled match with a result, or a provider that changes its own result mark the match as a *conflict*. The chosen value and all reported values are stored in `matches.resolution`.
+- These reports mark a match with a result as a *conflict*:
+  - Different scores, from two providers or from one provider that changes its own result.
+  - A provider that withdraws its own result.
+  - A provider that says the match was postponed or cancelled.
+  - Another provider that gives the match a different day, even with the same score. This means more than 12 hours between two confirmed times, or different days in UTC when a time is missing. A smaller difference is not a conflict.
+- The import decides this from the reports alone. The current time plays no part, so a conflict does not end because a date passes. A conflict about the day or the status ends when the reports agree. Different scores stay in conflict; there is no command yet to settle them by hand.
+- The chosen value, all reported values and the reason are stored in `matches.resolution`.
 - Matches in conflict are not verified, so they must not be used for modelling (section 5.3).
 
 ### 5.3 Match filtering
