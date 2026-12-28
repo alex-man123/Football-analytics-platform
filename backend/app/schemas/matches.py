@@ -62,6 +62,8 @@ class ValueDifference(BaseModel):
     """A difference between reports: what was reported, what was chosen and by which rule."""
 
     field: str
+    # Why the result is disputed. Empty when the difference does not put it in doubt.
+    problem: str | None = None
     rule: str
     chosen: str
     reported: list[ReportedValue]

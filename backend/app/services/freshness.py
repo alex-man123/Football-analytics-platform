@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, PositiveInt
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.features.matches import result_is_disputed
 from app.models import (
     DataSource,
     League,
@@ -17,7 +18,6 @@ from app.models import (
     MatchSourceRecord,
     MatchStatus,
     Season,
-    ValidationStatus,
 )
 from app.schemas.reference import Freshness, OutdatedReason, ProviderImport
 
@@ -38,12 +38,15 @@ def read_freshness(
     """Freshness of every league, by league ID."""
     settings = settings or FreshnessSettings()
     imports = read_imports(session)
-    verified = Match.validation_status == ValidationStatus.VERIFIED
     missing = result_is_missing(now, settings)
     rows = session.execute(
         select(
             League.id,
-            func.max(Match.kickoff_at).filter(Match.status == MatchStatus.FINISHED, verified),
+            func.max(Match.kickoff_at).filter(
+                Match.status == MatchStatus.FINISHED,
+                ~result_is_disputed(),
+                Match.kickoff_at <= now,
+            ),
             func.count(Match.id).filter(missing),
             func.count(Match.id).filter(
                 Match.status == MatchStatus.SCHEDULED, Match.kickoff_at > now
@@ -82,15 +85,17 @@ def result_is_missing(
     """Condition for matches that should have a verified result by now, but do not."""
     settings = settings or FreshnessSettings()
     deadline = now - timedelta(hours=settings.result_expected_after_hours)
-    return and_(
-        # A match in conflict has no usable result, so it counts as missing too. Postponed
-        # and cancelled matches are not expected to have a result.
-        Match.status.in_([MatchStatus.SCHEDULED, MatchStatus.FINISHED]),
-        Match.validation_status != ValidationStatus.VERIFIED,
-        or_(
-            and_(Match.kickoff_confirmed, Match.kickoff_at <= deadline),
-            # With only a date, the match may have been played at any hour of that day.
-            and_(~Match.kickoff_confirmed, Match.kickoff_at <= deadline - timedelta(days=1)),
+    return or_(
+        # A disputed result is no usable result, and waiting does not settle it.
+        result_is_disputed(),
+        and_(
+            # Postponed and cancelled matches are not expected to have a result.
+            Match.status == MatchStatus.SCHEDULED,
+            or_(
+                and_(Match.kickoff_confirmed, Match.kickoff_at <= deadline),
+                # With only a date, the match may have been played at any hour of that day.
+                and_(~Match.kickoff_confirmed, Match.kickoff_at <= deadline - timedelta(days=1)),
+            ),
         ),
     )
 

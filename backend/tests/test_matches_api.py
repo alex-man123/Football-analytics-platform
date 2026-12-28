@@ -329,6 +329,7 @@ def test_providers_that_disagree_are_shown(api: TestClient, session: Session) ->
     assert answer["differences"] == [
         {
             "field": "score",
+            "problem": "The reported results are different",
             "rule": "highest-priority provider, first reported result",
             "chosen": "2-1",
             "reported": [
@@ -347,5 +348,6 @@ def test_different_kickoff_is_shown_without_doubting_the_result(
     answer = read(api, import_match(session, "football-data", (1, 0), days=3, moved=HOUR))
 
     assert answer["validation_status"] == "verified"
-    assert [item["field"] for item in answer["differences"]] == ["kickoff_at"]
+    ((field, problem),) = ((item["field"], item["problem"]) for item in answer["differences"])
+    assert (field, problem) == ("kickoff_at", None)
     assert answer["kickoff_at"] == "2026-09-12T16:00:00Z"

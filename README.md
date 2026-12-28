@@ -157,7 +157,10 @@ You can repeat an import at any time. Unchanged matches are not duplicated.
 
 - Results: OpenFootball first, then football-data.org.
 - Kick-off times: football-data.org first, then OpenFootball. A confirmed time always wins over a date without a time.
-- If results differ, the match is marked as a conflict and the report shows every value. A result is never replaced silently.
+- A result is in conflict when the providers report different scores, when one of them withdraws it or says that the match was not played, or when they give the match different days. This also happens when a match with a result gets a new date in the future, and it does not end when that date passes.
+- A result in conflict is never replaced silently and is not used by the models. The report and the page of the match show every reported value and the reason (`problem`).
+- Small differences in the kick-off time, up to 12 hours, are recorded but are not a conflict. When a provider gives only a date, the days in UTC are compared.
+- A conflict about the day or the status ends when an import brings reports that agree.
 
 **Teams.** Providers use different names for the same club. `backend/app/data/teams.json` lists which names and IDs belong to which team. The import never guesses: a match with an unknown team is kept apart and shown in the report until you add the team to the file.
 
@@ -237,7 +240,7 @@ With the backend running, interactive documentation is at <http://127.0.0.1:8000
 
 A page has at most 100 items (20 by default) and also gives the total number.
 
-The data of a league is `outdated` when a result is still missing 24 hours after kick-off, when no result is known, or when no match is planned and nothing was imported in the last 7 days.
+The data of a league is `outdated` when a result is still missing 24 hours after kick-off, when reports about a result contradict each other, when no result is known, or when no match is planned and nothing was imported in the last 7 days.
 
 When `kickoff_confirmed` is `false`, only the date of the match is known and the time 00:00 is a placeholder. A match that has started but has no result yet is `awaiting_result`, never upcoming.
 
@@ -252,7 +255,7 @@ The API never calculates a prediction. It shows the saved one and, for each requ
 
 `state_reasons` gives every reason. Only a `current` prediction can have normal confidence. Here a result is missing from the kick-off on, without the 24 hours that a league gets.
 
-A verdict in `/models/performance` is `better`, `worse` or `not_clear`. It is `not_clear` when the 95% interval of the difference contains zero.
+A verdict in `/models/performance` is `better`, `worse` or `not_clear`. It is `not_clear` when the 95% interval of the difference contains zero. Judge the models only by the `holdout`: the `validation` season was used to choose their settings, so its verdicts can be too optimistic.
 
 The API never contacts a data provider. Without a football-data.org key it works with the saved data. `/data-quality` shows only what is known about each provider, never whether it answers now or accepts the key:
 
@@ -288,7 +291,8 @@ All errors have the same shape, except the answer of `/health`:
 - Tables ignore point deductions and special rules for teams with equal points
 - OpenFootball publishes current-season results late, and has no kick-off times for future La Liga matches
 - football-data.org support is tested only with simulated answers, and its teams are not in the catalog yet
-- A conflict between providers can be seen in the report, but there is no command to settle it by hand
+- A conflict between providers can be seen in the report, but there is no command to settle it by hand. Different scores stay in conflict even if a provider corrects its score later
+- If a provider keeps the old date of a match that was moved, a correct result is not used until that provider corrects the date
 - For local development only: there is no authentication or production deployment setup
 
 ## Roadmap

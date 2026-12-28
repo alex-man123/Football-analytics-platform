@@ -158,6 +158,30 @@ def test_only_usable_results_count(
     assert (freshness.latest_result_at is None) == (validation is not ValidationStatus.VERIFIED)
 
 
+@pytest.mark.parametrize("age", [HOUR, -30 * DAY])
+def test_conflict_counts_whatever_the_date_of_the_match(
+    league: InventedLeague, age: timedelta
+) -> None:
+    """Waiting does not settle a conflict, and the match may have been moved to a later day."""
+    league.add_result(NOW - 50 * DAY)
+    league.add_match(NOW - age, MatchStatus.FINISHED, ValidationStatus.CONFLICT)
+    league.add_match(NOW + DAY)
+
+    freshness = league.freshness()
+
+    assert (freshness.status, freshness.reasons) == ("outdated", ["missing_results"])
+    assert freshness.missing_results == 1
+    assert freshness.latest_result_at == NOW - 50 * DAY
+
+
+def test_latest_result_is_never_in_the_future(league: InventedLeague) -> None:
+    """The providers may give slightly different hours, without a conflict."""
+    league.add_result(NOW - 5 * DAY)
+    league.add_result(NOW + HOUR)
+
+    assert league.freshness().latest_result_at == NOW - 5 * DAY
+
+
 def test_the_limit_can_be_changed(league: InventedLeague) -> None:
     league.add_match(NOW - 5 * HOUR)
 

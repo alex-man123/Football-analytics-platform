@@ -9,7 +9,12 @@ import pytest
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from app.features.matches import known_matches, load_results, results_fingerprint
+from app.features.matches import (
+    known_matches,
+    load_fixtures,
+    load_results,
+    results_fingerprint,
+)
 from app.models import (
     League,
     Match,
@@ -23,7 +28,12 @@ from app.predictions.__main__ import generate
 from app.predictions.base import InsufficientDataError, PredictionModel
 from app.predictions.elo import EloModel, EloModelSettings
 from app.predictions.poisson import PoissonModel
-from app.predictions.service import create_models, predict_upcoming, save_predictions
+from app.predictions.service import (
+    create_models,
+    make_fixtures,
+    predict_upcoming,
+    save_predictions,
+)
 from tests.league import save_league
 
 
@@ -88,6 +98,54 @@ def test_conflicts_cause_their_own_warning(session: Session, now: datetime) -> N
     ]
     inputs = prediction.diagnostics["inputs"]
     assert (inputs["missing_results"], inputs["conflicting_results"]) == (0, 20)
+
+
+@pytest.mark.parametrize(
+    ("validation", "moved"),
+    [
+        # One provider reports a result, another one a later day for the same match.
+        (ValidationStatus.CONFLICT, timedelta(days=60)),
+        (ValidationStatus.REJECTED, timedelta(0)),
+    ],
+)
+def test_disputed_result_warns_only_its_own_league(
+    session: Session, now: datetime, validation: ValidationStatus, moved: timedelta
+) -> None:
+    match = newest_results(session, 1)[0]
+    save_league(session, "other")
+    match.validation_status = validation
+    match.kickoff_at += moved
+    session.flush()
+
+    for model in create_models():
+        (warned,) = predict_upcoming(session, model, "test", now, limit=1)
+        (other,) = predict_upcoming(session, model, "other", now, limit=1)
+
+        assert warned.confidence == "reduced"
+        assert [text.partition(":")[0] for text in warned.warnings] == ["conflicting_results"]
+        assert warned.diagnostics["inputs"]["conflicting_results"] == 1
+        assert (other.confidence, other.warnings) == ("normal", ())
+        # The warning changes nothing else: the numbers are those of the model alone.
+        results = load_results(session, "test")
+        model.fit(results, now)
+        fixtures = make_fixtures(load_fixtures(session, "test", now).head(1))
+        plain = model.predict(fixtures[0])
+        assert (warned.outcome, warned.markets) == (plain.outcome, plain.markets)
+
+
+@pytest.mark.parametrize("status", [MatchStatus.POSTPONED, MatchStatus.CANCELLED])
+def test_match_without_a_result_is_not_a_conflict(
+    session: Session, now: datetime, status: MatchStatus
+) -> None:
+    last = session.scalars(
+        select(Match).where(Match.status == MatchStatus.SCHEDULED).order_by(Match.kickoff_at.desc())
+    ).first()
+    last.status = status
+    session.flush()
+
+    (prediction,) = predict_upcoming(session, EloModel(), "test", now, limit=1)
+
+    assert (prediction.confidence, prediction.warnings) == ("normal", ())
 
 
 def test_inputs_say_what_the_prediction_is_based_on(session: Session, now: datetime) -> None:

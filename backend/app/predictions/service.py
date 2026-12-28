@@ -13,17 +13,10 @@ from app.features.matches import (
     known_matches,
     load_fixtures,
     load_results,
+    result_is_disputed,
     results_fingerprint,
 )
-from app.models import (
-    League,
-    Match,
-    MatchStatus,
-    ModelVersion,
-    Prediction,
-    Season,
-    ValidationStatus,
-)
+from app.models import League, Match, MatchStatus, ModelVersion, Prediction, Season
 from app.predictions.base import Fixture, MatchPrediction, PredictionModel
 from app.predictions.dixon_coles import DixonColesModel
 from app.predictions.elo import EloModel
@@ -85,7 +78,8 @@ class PredictionInputs(Frozen):
     fingerprint: str
     results: int
     latest_result_at: AwareDatetime | None
-    # Matches that have started without a usable result, so the model does not know them.
+    # The model does not know these matches. The first ones have started and have no result.
+    # The others have a result that cannot be trusted, whatever date they have now.
     missing_results: int
     conflicting_results: int
 
@@ -98,28 +92,20 @@ def describe_inputs(
         fingerprint=results_fingerprint(known),
         results=len(known),
         latest_result_at=known["kickoff_at"].iloc[-1] if len(known) else None,
-        missing_results=count_started_matches(
-            session, league_code, now, Match.status == MatchStatus.SCHEDULED
+        missing_results=count_matches(
+            session, league_code, Match.status == MatchStatus.SCHEDULED, Match.kickoff_at <= now
         ),
-        conflicting_results=count_started_matches(
-            session,
-            league_code,
-            now,
-            Match.status == MatchStatus.FINISHED,
-            Match.validation_status != ValidationStatus.VERIFIED,
-        ),
+        conflicting_results=count_matches(session, league_code, result_is_disputed()),
     )
 
 
-def count_started_matches(
-    session: Session, league_code: str, now: datetime, *conditions: ColumnElement[bool]
-) -> int:
+def count_matches(session: Session, league_code: str, *conditions: ColumnElement[bool]) -> int:
     return session.scalar(
         select(func.count())
         .select_from(Match)
         .join(Season, Match.season_id == Season.id)
         .join(League, Season.league_id == League.id)
-        .where(League.code == league_code, Match.kickoff_at <= now, *conditions)
+        .where(League.code == league_code, *conditions)
     )
 
 
