@@ -23,6 +23,8 @@ export type ApiParameters<P extends ApiPath> = Pick<Operation<P>["parameters"], 
 export type ApiProblem =
   /** No answer: the network fails, or the API is stopped. */
   | { kind: "unreachable" }
+  /** The connection works, but the answer is not complete in time. */
+  | { kind: "timeout" }
   /** The backend answered with an error. `error` is null when it is not in the usual form. */
   | { kind: "http"; status: number; error: ErrorResponse["error"] | null }
   /** The answer looks successful, but its content is not what the contract promises. */
@@ -32,6 +34,9 @@ export type ApiResult<T> =
   | { kind: "data"; data: T }
   | { kind: "problem"; problem: ApiProblem }
   | { kind: "cancelled" };
+
+// Longer than the 3 seconds after which the backend itself gives up on a stopped database.
+export const TIMEOUT_SECONDS = 15;
 
 // Sent by a proxy, such as Vite, when the server behind it does not answer.
 const GATEWAY_STATUSES = [502, 504];
@@ -43,14 +48,20 @@ export async function apiGet<P extends ApiPath>(
   signal: AbortSignal,
 ): Promise<ApiResult<ApiData<P>>> {
   const url = buildUrl(path, parameters);
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), TIMEOUT_SECONDS * 1000);
   let response: Response;
   let body: unknown;
   try {
-    response = await fetch(url, { signal });
+    response = await fetch(url, { signal: AbortSignal.any([signal, timeout.signal]) });
+    // Still inside the time limit: a server can also stop in the middle of an answer.
     body = parseJson(await response.text());
   } catch {
     if (signal.aborted) return { kind: "cancelled" };
-    return { kind: "problem", problem: { kind: "unreachable" } };
+    const kind = timeout.signal.aborted ? "timeout" : "unreachable";
+    return { kind: "problem", problem: { kind } };
+  } finally {
+    clearTimeout(timer);
   }
 
   const schema = dataSchema(path, response.status);

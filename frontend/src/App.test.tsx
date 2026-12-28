@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
@@ -65,6 +65,22 @@ describe("the system does not work", () => {
     expect(text).not.toContain("not reachable");
     expect(screen.queryByText("Running")).toBeNull();
   });
+});
+
+test("the status can be read again after a failure", async () => {
+  let running = false;
+  const fetch = simulateFetch(async () =>
+    running ? Response.json(HEALTHY) : new Response(null, { status: 502 }),
+  );
+  render(<App />);
+  const button = await screen.findByRole("button", { name: "Try again" });
+  running = true;
+  fireEvent.click(button);
+
+  expect(screen.getByRole("status").textContent).toContain("Checking");
+  expect(await findValue("Database")).toBe("Connected");
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 describe("the state is not known", () => {

@@ -1,5 +1,6 @@
-import type { ApiData, ApiProblem } from "./api/client";
-import { useApi, type RequestState } from "./api/useApi";
+import type { ApiData } from "./api/client";
+import { useApi } from "./api/useApi";
+import { RequestContent } from "./components/RequestContent";
 
 function StatusRow({ label, value, healthy }: { label: string; value: string; healthy: boolean }) {
   return (
@@ -10,25 +11,8 @@ function StatusRow({ label, value, healthy }: { label: string; value: string; he
   );
 }
 
-function problemText(problem: ApiProblem): string {
-  switch (problem.kind) {
-    case "unreachable":
-      return "The backend is not reachable. Check that it is running on port 8000.";
-    case "http":
-      return `The backend answered with an error (HTTP ${problem.status}).`;
-    case "invalid":
-      return "The answer is not in the expected form, so the status is not known.";
-  }
-}
-
-function HealthStatus({ state }: { state: RequestState<ApiData<"/api/v1/health">> }) {
-  if (state.kind === "loading") {
-    return <p role="status" className="py-3 text-slate-600">Checking the backend…</p>;
-  }
-  if (state.kind === "failed") {
-    return <p role="alert" className="py-3 text-red-700">{problemText(state.problem)}</p>;
-  }
-  const databaseOk = state.data.database === "ok";
+function HealthStatus({ health }: { health: ApiData<"/api/v1/health"> }) {
+  const databaseOk = health.database === "ok";
   return (
     <dl className="divide-y divide-slate-200">
       <StatusRow label="API" value="Running" healthy />
@@ -46,7 +30,9 @@ export default function App() {
         <h1 className="text-2xl font-semibold">AI Sports Predictor</h1>
         <section className="mt-6 rounded-lg border border-slate-200 bg-white px-5 py-4">
           <h2 className="font-medium">System status</h2>
-          <HealthStatus state={state} />
+          <RequestContent state={state} loadingText="Checking the backend…">
+            {(health) => <HealthStatus health={health} />}
+          </RequestContent>
         </section>
       </main>
     </div>

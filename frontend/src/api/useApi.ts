@@ -12,7 +12,8 @@ import {
 export type RequestState<T> =
   | { kind: "loading" }
   | { kind: "loaded"; data: T }
-  | { kind: "failed"; problem: ApiProblem };
+  /** `retry` sends the same request again. Only a failed request can be repeated. */
+  | { kind: "failed"; problem: ApiProblem; retry: () => void };
 
 const LOADING = { kind: "loading" } as const;
 
@@ -22,7 +23,9 @@ export function useApi<P extends ApiPath>(
   parameters: ApiParameters<P>,
 ): RequestState<ApiData<P>> {
   const url = buildUrl(path, parameters);
-  const [answer, setAnswer] = useState<{ url: string; state: RequestState<ApiData<P>> }>();
+  const [attempt, setAttempt] = useState(1);
+  const [answer, setAnswer] = useState<{ request: string; state: RequestState<ApiData<P>> }>();
+  const request = `${attempt} ${url}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -32,13 +35,22 @@ export function useApi<P extends ApiPath>(
       const state: RequestState<ApiData<P>> =
         result.kind === "data"
           ? { kind: "loaded", data: result.data }
-          : { kind: "failed", problem: result.problem };
-      setAnswer({ url, state });
+          : {
+              kind: "failed",
+              problem: result.problem,
+              // Not "one more": two quick clicks must send a single request.
+              retry: () => setAttempt(attempt + 1),
+            };
+      setAnswer({ request, state });
     });
-    return () => controller.abort();
-    // The address contains the path and the parameters, which are a new object at every render.
-  }, [url]);
+    return () => {
+      controller.abort();
+      // Returning to earlier parameters reads them again, and does not show the old answer.
+      setAnswer(undefined);
+    };
+    // The request contains the path and the parameters, which are a new object at every render.
+  }, [request]);
 
-  // An answer for other parameters must not appear under the new ones, not even briefly.
-  return answer?.url === url ? answer.state : LOADING;
+  // The answer of another request must not appear under this one, not even briefly.
+  return answer?.request === request ? answer.state : LOADING;
 }

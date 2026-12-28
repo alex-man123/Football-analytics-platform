@@ -26,8 +26,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 |---|---|
 | 5.5.1 — API contract and generated types | Finished |
 | 5.5.2 — Test tools | Finished |
-| 5.5.3 — API client and request state | In progress: implemented, waiting for the owner's review |
-| 5.5.4 — Shared states and dates | Not started |
+| 5.5.3 — API client and request state | Finished |
+| 5.5.4 — Shared states and dates | In progress: implemented, waiting for the owner's review |
 | 5.5.5 — Routes and layout | Not started |
 | 5.5.6 — Freshness banner | Not started |
 | 5.5.7 — Final checks | Not started |
@@ -60,6 +60,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Tried first on copies, then applied to the real database after a verified backup. The code is in `main` through pull request #8
 - [x] 5.5.1: API contract exported to `frontend/openapi.json`, TypeScript types generated from it, and checks that find every difference. Commit `7b97f1d`
 - [x] 5.5.2: Vitest, Testing Library and jsdom, and the first tests of the frontend, for the "System status" card. Commit `fe131aa`
+- [x] 5.5.3: `apiGet` and `useApi`, with types from the contract, a check of every answer and separate kinds of errors (issue 52). Commit `ce10b35`
 
 ### Phase 4
 
@@ -259,6 +260,9 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | The frontend checks the form of every answer with the rules in `openapi.json`, through a small module of its own | TypeScript cannot see what really arrives. No new dependency and no rules written twice; the page grows by about 7 KB, compressed |
 | 2026-12-28 | An empty `502` or `504` means that the backend is not reachable | Vite sends it when the API is stopped. The backend never does |
 | 2026-12-28 | The client only reads. `POST` is added when a page needs it | No page of Phase 5 sends data |
+| 2026-12-28 | Owner: a request of the interface ends after 15 seconds, and a failed one can be repeated with "Try again" | No request may wait forever. The backend itself gives up on a stopped database after 3 seconds, so its clearer error arrives first |
+| 2026-12-28 | "Try again" appears after every kind of failure, also after `404` and `422` | One rule for all pages. Repeating a read request changes nothing |
+| 2026-12-28 | A day without a confirmed hour is shown in UTC, all other moments in local time | In America, 00:00 UTC is still the day before |
 
 ## Known issues and risks
 
@@ -322,6 +326,16 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.4, shared states and dates, run on 2026-12-28
+
+| Check | Result |
+|---|---|
+| `npm test` | 133 passed, 41 more than before, with the computer set to three time zones |
+| Deliberate mistakes put into copies of the code, old and new | 61 of 61 found by the tests |
+| Real browser, 375 pixels wide, with a server that accepts the request and never answers | After 15 seconds, the message about the time limit and the button |
+| The button used from the keyboard | "Checking", then the real state. One new request reached the server, and the keyboard stayed in the section |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.5.3, API client, run on 2026-12-28
 

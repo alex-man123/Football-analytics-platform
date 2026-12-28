@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, test, vi } from "vitest";
 
 import { noAnswerYet, simulateFetch } from "../test/fetch";
 import { apiGet, buildUrl, type ApiData, type ErrorResponse } from "./client";
@@ -40,7 +40,7 @@ describe("a successful answer", () => {
     const fetch = simulateFetch(async () => Response.json(LEAGUES));
 
     expect(await readLeagues()).toEqual({ kind: "data", data: LEAGUES });
-    expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/v1/leagues", { signal });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/v1/leagues", expect.anything());
   });
 
   test("503 is data where the contract says so, and an error elsewhere", async () => {
@@ -115,6 +115,88 @@ describe("no answer from the backend", () => {
   });
 });
 
+describe("the time limit", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Sends the headers at once and the body never, until the request is cancelled. */
+  async function headersOnly(cancel: AbortSignal): Promise<Response> {
+    const body = new ReadableStream({
+      start(stream) {
+        cancel.addEventListener("abort", () => stream.error(cancel.reason));
+      },
+    });
+    return new Response(body, { status: 200 });
+  }
+
+  test.each([
+    ["nothing arrives", noAnswerYet],
+    ["the body does not arrive", headersOnly],
+  ])("ends the request after exactly 15 seconds when %s", async (_name, answer) => {
+    const fetch = simulateFetch(answer);
+    const finished = vi.fn();
+    const result = readLeagues();
+    void result.then(finished);
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(finished).not.toHaveBeenCalled();
+    expect(fetch.mock.calls[0]?.[1].signal.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(finished).toHaveBeenCalledOnce();
+    expect(await result).toEqual({ kind: "problem", problem: { kind: "timeout" } });
+    // The browser must close the connection too, not only stop waiting.
+    expect(fetch.mock.calls[0]?.[1].signal.aborted).toBe(true);
+  });
+
+  test("accepts an answer just before the limit", async () => {
+    simulateFetch(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 14_999));
+      return Response.json(LEAGUES);
+    });
+    const result = readLeagues();
+    await vi.advanceTimersByTimeAsync(14_999);
+
+    expect(await result).toEqual({ kind: "data", data: LEAGUES });
+  });
+
+  test.each([
+    ["an answer", async () => Response.json(LEAGUES)],
+    ["an error", async () => Response.json(NOT_FOUND, { status: 404 })],
+    ["a lost connection", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("leaves no timer behind after %s", async (_name, answer) => {
+    simulateFetch(answer);
+    await readLeagues();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("a request cancelled by the page is not a timeout, not even later", async () => {
+    simulateFetch(noAnswerYet);
+    const controller = new AbortController();
+    const result = readLeagues(controller.signal);
+    await vi.advanceTimersByTimeAsync(14_000);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(await result).toEqual({ kind: "cancelled" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("is separate for each request", async () => {
+    simulateFetch(noAnswerYet);
+    const finished: string[] = [];
+    void readLeagues().then(() => finished.push("first"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    void readLeagues().then(() => finished.push("second"));
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(finished).toEqual(["first"]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(finished).toEqual(["first", "second"]);
+  });
+});
+
 describe("an unexpected answer", () => {
   test.each([
     ["", "answer"],
@@ -140,7 +222,16 @@ describe("an unexpected answer", () => {
 });
 
 describe("a cancelled request", () => {
-  test("is not a problem, before or during the request", async () => {
+  test("is not a problem when it was cancelled before the start", async () => {
+    // Like the browser: fetch refuses at once.
+    simulateFetch(async (cancel) => {
+      cancel.throwIfAborted();
+      return Response.json(LEAGUES);
+    });
+    expect(await readLeagues(AbortSignal.abort())).toEqual({ kind: "cancelled" });
+  });
+
+  test("is not a problem during the request", async () => {
     simulateFetch(noAnswerYet);
     const controller = new AbortController();
     const result = readLeagues(controller.signal);
