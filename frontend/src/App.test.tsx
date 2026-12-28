@@ -2,31 +2,19 @@ import { render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
+import type { ErrorResponse } from "./api/client";
 import type { components } from "./api/schema";
 import App from "./App";
+import { noAnswerYet, simulateFetch } from "./test/fetch";
 
 // The simulated answers use the generated types, so they cannot differ from the backend.
 type Health = components["schemas"]["HealthResponse"];
-type ApiError = components["schemas"]["ErrorResponse"];
 
 const HEALTHY: Health = { status: "ok", database: "ok" };
 const WITHOUT_DATABASE: Health = { status: "degraded", database: "unavailable" };
-const INTERNAL_ERROR: ApiError = {
+const INTERNAL_ERROR: ErrorResponse = {
   error: { code: "internal_error", message: "Something went wrong", details: [] },
 };
-
-function simulateFetch(answer: (signal: AbortSignal) => Promise<Response>) {
-  const fetch = vi.fn((_url: string, options: { signal: AbortSignal }) => answer(options.signal));
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
-
-/** Like a real request: it waits, and fails only when it is cancelled. */
-function noAnswerYet(signal: AbortSignal): Promise<Response> {
-  return new Promise((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason));
-  });
-}
 
 async function findValue(label: string) {
   return (await screen.findByText(label)).nextElementSibling?.textContent;
@@ -59,14 +47,23 @@ describe("the system does not work", () => {
     ["the network fails", () => Promise.reject(new TypeError("Failed to fetch"))],
     // Vite answers 502 with an empty body when the API is stopped.
     ["the API is stopped behind Vite", async () => new Response(null, { status: 502 })],
-    ["the API fails", async () => Response.json(INTERNAL_ERROR, { status: 500 })],
-  ])("an error is shown when %s", async (_name, answer) => {
+  ])("the backend is not reachable when %s", async (_name, answer) => {
     simulateFetch(answer);
     render(<App />);
 
     expect((await screen.findByRole("alert")).textContent).toContain("not reachable");
     expect(screen.queryByText("Running")).toBeNull();
     expect(screen.queryByText("Connected")).toBeNull();
+  });
+
+  test("an error of the API is not confused with a stopped API", async () => {
+    simulateFetch(async () => Response.json(INTERNAL_ERROR, { status: 500 }));
+    render(<App />);
+
+    const text = (await screen.findByRole("alert")).textContent;
+    expect(text).toContain("answered with an error (HTTP 500)");
+    expect(text).not.toContain("not reachable");
+    expect(screen.queryByText("Running")).toBeNull();
   });
 });
 
@@ -81,12 +78,20 @@ describe("the state is not known", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  test("an answer that is not JSON is never shown as working", async () => {
-    simulateFetch(async () => new Response("<!doctype html>", { status: 200 }));
+  test.each([
+    ["is not JSON", "<!doctype html>"],
+    ["is empty", ""],
+    ["is null", "null"],
+    ["has no fields", "{}"],
+    ["has an unknown value", '{"status": "ok", "database": "starting"}'],
+  ])("nothing is claimed when the answer %s", async (_name, body) => {
+    simulateFetch(async () => new Response(body, { status: 200 }));
     render(<App />);
 
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("not in the expected form");
+    expect(screen.getByRole("heading", { name: "System status" })).toBeTruthy();
     expect(screen.queryByText("Running")).toBeNull();
+    expect(screen.queryByText("Unavailable")).toBeNull();
   });
 
   test("a cancelled request is not shown as an error", async () => {

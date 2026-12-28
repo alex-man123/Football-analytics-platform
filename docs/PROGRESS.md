@@ -24,9 +24,9 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 | Substep of 5.5 | Status |
 |---|---|
-| 5.5.1 — API contract and generated types | Accepted 2026-12-28 |
-| 5.5.2 — Test tools | In progress: implemented, waiting for the owner's review |
-| 5.5.3 — API client and request state | Not started |
+| 5.5.1 — API contract and generated types | Finished |
+| 5.5.2 — Test tools | Finished |
+| 5.5.3 — API client and request state | In progress: implemented, waiting for the owner's review |
 | 5.5.4 — Shared states and dates | Not started |
 | 5.5.5 — Routes and layout | Not started |
 | 5.5.6 — Freshness banner | Not started |
@@ -59,6 +59,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). The owner merged it into `main` through pull request #6
 - [x] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Tried first on copies, then applied to the real database after a verified backup. The code is in `main` through pull request #8
 - [x] 5.5.1: API contract exported to `frontend/openapi.json`, TypeScript types generated from it, and checks that find every difference. Commit `7b97f1d`
+- [x] 5.5.2: Vitest, Testing Library and jsdom, and the first tests of the frontend, for the "System status" card. Commit `fe131aa`
 
 ### Phase 4
 
@@ -255,6 +256,9 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | Owner: `openapi-typescript` gets its own folder with TypeScript 5; the frontend stays on TypeScript 7.1.2 | Version 7.13.0 does not start with TypeScript 7 |
 | 2026-12-28 | Owner: `@testing-library/dom` may be added, only for development | Testing Library does not work without it. It is installed in step 5.5.2 |
 | 2026-12-28 | `openapi.json` and the generated types are committed. `pytest` compares the first with the API, and `npm run build` the second with the first | A change in the API cannot reach the frontend unseen, and is visible in the review |
+| 2026-12-28 | The frontend checks the form of every answer with the rules in `openapi.json`, through a small module of its own | TypeScript cannot see what really arrives. No new dependency and no rules written twice; the page grows by about 7 KB, compressed |
+| 2026-12-28 | An empty `502` or `504` means that the backend is not reachable | Vite sends it when the API is stopped. The backend never does |
+| 2026-12-28 | The client only reads. `POST` is added when a page needs it | No page of Phase 5 sends data |
 
 ## Known issues and risks
 
@@ -311,13 +315,26 @@ State of the repository and computer before Phase 1.
 | 49 | A run whose calculation has ended can still be shown as `running`, when the database did not work at the moment when the end had to be saved. This happens in two cases: the API is killed and the database does not work at its next start, or PostgreSQL is stopped exactly when the calculation ends. In the second case the results are lost, although the API is still running | Accepted: GET requests must not write. The next `POST` or the next start of the API marks the run as `interrupted`, and a new run gives the same numbers. Both the official results and later runs are safe. Tried with a real PostgreSQL server that was stopped during a run | 5 |
 | 50 | If PostgreSQL restarts during a run, the lock is lost. A second run could start while the first one is still calculating | Accepted: the API stops the first process when it starts the second, and a run marked as `failed` cannot be changed | 5 |
 | 51 | The code of step 5.4 needs migration `0003`. Before it, the three new endpoints answer `500` and the start of the API logs a warning. All other endpoints work | **Resolved in step 5.4.7** for the real database. It still applies to any other database until `alembic upgrade head` | 5 |
-| 52 | The "System status" card trusts the form of the answer. If something other than this API answers with valid JSON, `{}` appears as "Running" and "Unavailable", and `null` empties the page. After a `500`, the text says that the backend is not reachable, although it answered. Found in step 5.5.2; the backend never sends the first two | Step 5.5.3, which writes the common client | 5 |
+| 52 | The "System status" card trusts the form of the answer. If something other than this API answers with valid JSON, `{}` appears as "Running" and "Unavailable", and `null` empties the page. After a `500`, the text says that the backend is not reachable, although it answered. Found in step 5.5.2; the backend never sends the first two | **Resolved in step 5.5.3:** only an answer with the form of the contract is accepted, and an error of the backend has its own text | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.3, API client, run on 2026-12-28
+
+The real answers come from a copy of the data, in a separate container.
+
+| Check | Result |
+|---|---|
+| `npm test` | 92 passed, 84 more than before |
+| Deliberate mistakes put into copies of the code | 34 of 34 found by the tests. The first run missed one, so a test was added |
+| 408 real answers, from all 14 addresses that can be read | 404 accepted without any change; the 4 expected errors recognised, with their codes. The copy has no saved backtest, so a completed run was not among them |
+| Card in a real browser: all running, database stopped, API stopped | Correct text each time |
+| Card in a real browser, with another program on port 8000 that answers `{}`, `null` or `500` (issue 52) | Never "Running", never an empty page |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.5.2, test tools, run on 2026-12-28
 

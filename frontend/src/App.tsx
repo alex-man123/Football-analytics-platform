@@ -1,11 +1,5 @@
-import { useEffect, useState } from "react";
-
-import { fetchHealth, type HealthResponse } from "./api/health";
-
-type HealthState =
-  | { kind: "loading" }
-  | { kind: "error" }
-  | { kind: "loaded"; health: HealthResponse };
+import type { ApiData, ApiProblem } from "./api/client";
+import { useApi, type RequestState } from "./api/useApi";
 
 function StatusRow({ label, value, healthy }: { label: string; value: string; healthy: boolean }) {
   return (
@@ -16,18 +10,25 @@ function StatusRow({ label, value, healthy }: { label: string; value: string; he
   );
 }
 
-function HealthStatus({ state }: { state: HealthState }) {
+function problemText(problem: ApiProblem): string {
+  switch (problem.kind) {
+    case "unreachable":
+      return "The backend is not reachable. Check that it is running on port 8000.";
+    case "http":
+      return `The backend answered with an error (HTTP ${problem.status}).`;
+    case "invalid":
+      return "The answer is not in the expected form, so the status is not known.";
+  }
+}
+
+function HealthStatus({ state }: { state: RequestState<ApiData<"/api/v1/health">> }) {
   if (state.kind === "loading") {
     return <p role="status" className="py-3 text-slate-600">Checking the backend…</p>;
   }
-  if (state.kind === "error") {
-    return (
-      <p role="alert" className="py-3 text-red-700">
-        The backend is not reachable. Check that it is running on port 8000.
-      </p>
-    );
+  if (state.kind === "failed") {
+    return <p role="alert" className="py-3 text-red-700">{problemText(state.problem)}</p>;
   }
-  const databaseOk = state.health.database === "ok";
+  const databaseOk = state.data.database === "ok";
   return (
     <dl className="divide-y divide-slate-200">
       <StatusRow label="API" value="Running" healthy />
@@ -37,18 +38,7 @@ function HealthStatus({ state }: { state: HealthState }) {
 }
 
 export default function App() {
-  const [state, setState] = useState<HealthState>({ kind: "loading" });
-
-  useEffect(() => {
-    // Cancel the request if the component is removed before the answer arrives.
-    const controller = new AbortController();
-    fetchHealth(controller.signal)
-      .then((health) => setState({ kind: "loaded", health }))
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ kind: "error" });
-      });
-    return () => controller.abort();
-  }, []);
+  const state = useApi("/api/v1/health", {});
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">

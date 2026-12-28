@@ -61,7 +61,7 @@ No other framework or dependency without a clear justification and the owner's a
 - `backend/app/evaluation/` — `splits.py`, `metrics.py`, `backtest.py`, `tuning.py`, `comparison.py`, `run.py` (one evaluation for the API, read-only)
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
-- `frontend/src/` — React app; `api/schema.d.ts` holds the types generated from the backend; never edit it by hand
+- `frontend/src/` — React app; `api/schema.d.ts` holds the types generated from the backend; never edit it by hand. Read the API only through `api/useApi.ts` (components) or `apiGet` in `api/client.ts`; `api/contract.ts` checks every answer
 - `frontend/openapi.json` — API contract, exported from the backend; `frontend/tools/api-types/` — type generator with its own TypeScript 5
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
