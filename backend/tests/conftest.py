@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.engine import build_engine
+from tests.league import make_league, save_results
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -62,6 +63,31 @@ def engine() -> Iterator[Engine]:
     with temporary_database("test") as url:
         command.upgrade(alembic_config(url), "head")
         test_engine = build_engine(url)
+        yield test_engine
+        test_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def filled_engine() -> Iterator[Engine]:
+    """Another test database, with invented leagues that other processes can read too.
+
+    - alpha: seasons 2020/21 to 2026/27.
+    - beta: the same, but every match after 2023/24 ended 0-9.
+    - gamma: the same as alpha, but every match of 2026/27 ended 0-9.
+    - old: only the seasons before 2023/24.
+    """
+    matches = make_league(seasons=7)
+    leagues = {"old": matches[matches["season"] < 2023], "alpha": matches}
+    for code, season in (("beta", 2024), ("gamma", 2026)):
+        changed = matches.copy()
+        changed.loc[changed["season"] >= season, ["home_goals", "away_goals"]] = [0, 9]
+        leagues[code] = changed
+    with temporary_database("test_runs") as url:
+        command.upgrade(alembic_config(url), "head")
+        test_engine = build_engine(url)
+        with Session(test_engine) as test_session, test_session.begin():
+            for code, results in leagues.items():
+                save_results(test_session, code, results)
         yield test_engine
         test_engine.dispose()
 

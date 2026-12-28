@@ -11,6 +11,8 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from app.models import (
+    BacktestRun,
+    BacktestStatus,
     DataSource,
     DatasetSplit,
     EvaluationResult,
@@ -227,3 +229,48 @@ def test_evaluation_period_must_be_in_order(session: Session, model_version: Mod
     )
 
     assert_rejected(session, "ck_evaluation_results_period_in_order")
+
+
+BEFORE, AFTER = datetime(2020, 1, 1, tzinfo=UTC), datetime(2100, 1, 1, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("status", "changes", "constraint"),
+    [
+        ("pending", {"started_at": AFTER}, "started_has_time"),
+        ("running", {}, "started_has_time"),
+        ("running", {"started_at": AFTER, "finished_at": AFTER}, "finished_has_time"),
+        ("running", {"started_at": BEFORE}, "times_in_order"),
+        ("completed", {"started_at": AFTER, "finished_at": AFTER}, "completed_has_results"),
+        ("completed", {"started_at": AFTER, "results": {}}, "finished_has_time"),
+        ("completed", {"finished_at": AFTER, "results": {}}, "started_has_time"),
+        ("failed", {"finished_at": AFTER}, "failed_has_error"),
+        ("failed", {"finished_at": BEFORE, "error_type": "x"}, "times_in_order"),
+        # A failed run never has results, not even from a late process.
+        (
+            "failed",
+            {"finished_at": AFTER, "error_type": "x", "results": {}},
+            "completed_has_results",
+        ),
+        ("pending", {"error_type": "x"}, "failed_has_error"),
+    ],
+)
+def test_impossible_states_of_a_run_are_refused(
+    session: Session, status: str, changes: dict[str, Any], constraint: str
+) -> None:
+    session.add(BacktestRun(status=BacktestStatus(status), request={}, **changes))
+
+    assert_rejected(session, f"ck_backtest_runs_{constraint}")
+
+
+@pytest.mark.parametrize("second", ["pending", "running"])
+def test_only_one_run_can_be_active(session: Session, second: str) -> None:
+    finished = {"finished_at": AFTER, "error_type": "interrupted"}
+    session.add_all(BacktestRun(status="failed", request={}, **finished) for _ in range(2))
+    session.add(BacktestRun(request={}))
+    session.flush()
+
+    started_at = AFTER if second == "running" else None
+    session.add(BacktestRun(status=second, request={}, started_at=started_at))
+
+    assert_rejected(session, "uq_backtest_runs_active")

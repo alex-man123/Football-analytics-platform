@@ -340,10 +340,11 @@ Implement the following tables:
 - `model_versions`
 - `predictions`
 - `evaluation_results`
+- `backtest_runs`
 
 A `prediction_features` table may be added only if there is a concrete technical reason.
 
-**Spec note:** `match_source_records` was added with the owner's approval on 2026-12-24. It stores what each provider reported about a match: the original data, the values read from it and any problems found. `matches` holds only the chosen values. A new record is added only when the reported kick-off, status or score changes.
+**Spec note:** `match_source_records` was added with the owner's approval on 2026-12-24. It stores what each provider reported about a match: the original data, the values read from it and any problems found. `matches` holds only the chosen values. A new record is added only when the reported kick-off, status or score changes. `backtest_runs` was approved on 2026-12-25 and added in step 5.4. It stores the evaluations started through the API (section 15.2), separately from the official `evaluation_results`.
 
 Use SQLAlchemy models and Alembic migrations.
 

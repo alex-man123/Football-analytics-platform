@@ -108,3 +108,42 @@ def save_league(session: Session, code: str) -> datetime:
         )
     session.flush()
     return matches["kickoff_at"].iloc[-10].to_pydatetime() - timedelta(minutes=1)
+
+
+def save_results(session: Session, code: str, matches: pd.DataFrame) -> None:
+    """Save an invented league in which every match was played."""
+    source = session.scalars(select(DataSource).where(DataSource.code == "test-source")).first()
+    source = source or DataSource(code="test-source", name="Test")
+    league = League(code=code, name=f"League {code}", country="Testland")
+    teams = {
+        number: Team(name=f"Team {number} of {code}", country="Testland")
+        for number in sorted(set(matches["home_team_id"]))
+    }
+    session.add_all([source, league, *teams.values()])
+    session.flush()
+    seasons = {
+        year: Season(
+            league_id=league.id,
+            label=f"{year}/{year - 1999}",
+            start_date=date(year, 8, 1),
+            end_date=date(year + 1, 7, 31),
+        )
+        for year in matches["season"].unique().tolist()
+    }
+    session.add_all(seasons.values())
+    session.flush()
+    session.add_all(
+        Match(
+            season_id=seasons[row.season].id,
+            home_team_id=teams[row.home_team_id].id,
+            away_team_id=teams[row.away_team_id].id,
+            kickoff_at=row.kickoff_at.to_pydatetime(),
+            status=MatchStatus.FINISHED,
+            home_goals=int(row.home_goals),
+            away_goals=int(row.away_goals),
+            validation_status=ValidationStatus.VERIFIED,
+            data_source_id=source.id,
+        )
+        for row in matches.itertuples()
+    )
+    session.flush()

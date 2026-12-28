@@ -108,6 +108,8 @@ Every measurement used the same 1,520 matches, and the settings and training met
 
 **These are not independent validations.** Repeating a calculation on the same matches shows that it is reproducible, not that the models work on other matches. The three lines added later were measured on matches whose other results were already known, and the four lines depend on each other. So they do not confirm the first evaluation.
 
+Evaluations started later through the API are listed by `GET /api/v1/backtesting/runs`, with their split and date. The same applies to them.
+
 ### 1X2
 
 | Model | Log Loss | Brier | ECE | Accuracy |

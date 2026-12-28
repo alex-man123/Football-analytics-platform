@@ -58,7 +58,7 @@ No other framework or dependency without a clear justification and the owner's a
 - `backend/app/data/` — `providers/` (one file per provider), `teams.json` (reviewed team names and IDs), `catalog.py`, `importer.py`, `resolution.py` (priority policy), `quality.py`
 - `backend/app/features/` — `matches.py` (which results are known), `elo.py`, `team_form.py`, `season_table.py`
 - `backend/app/predictions/` — `score_matrix.py`, `markets.py`, `poisson.py`, `low_scores.py` and `dixon_coles.py`, `elo.py`, `reference.py`, `tuned.py` (frozen settings), `service.py`
-- `backend/app/evaluation/` — `splits.py`, `metrics.py`, `backtest.py`, `tuning.py`, `comparison.py`
+- `backend/app/evaluation/` — `splits.py`, `metrics.py`, `backtest.py`, `tuning.py`, `comparison.py`, `run.py` (one evaluation for the API, read-only)
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
 - `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
@@ -106,6 +106,7 @@ Modelling:
 - The holdout was evaluated on 2026-12-24. Never change settings because of its results; see `docs/EVALUATION.md`.
 - Never present predictions as up to date while results are missing or in conflict.
 - Saved predictions and evaluation results are only added, never changed or deleted.
+- Backtests from the API write only to `backtest_runs`, through `services/backtest_states.py`. A finished run never changes.
 - Score matrix: follow the order in spec §9.3. Record tail mass before normalising.
 - Prefer NumPy vectorisation for numerical work.
 

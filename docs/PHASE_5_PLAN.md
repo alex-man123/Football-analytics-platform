@@ -173,6 +173,43 @@ Every error has the same form:
 - A request chooses the models, leagues and split. Only registered models can be used, with their frozen settings. The API accepts no settings, so the holdout cannot be used for tuning.
 - Season 2026/27 is refused.
 - Results are saved in `backtest_runs`. They never replace the official rows in `evaluation_results`.
+- A request can name the three models in use. The reference is always calculated too, because the verdicts need it. Approved by the owner on 2026-12-28.
+
+### How a run stays safe
+
+Written before the code of step 5.4, at the request of the owner.
+
+**1. Isolation of the process.** The calculation runs in a new process of Python (`multiprocessing`, method `spawn`), without processes of its own.
+
+- It shares no memory and no connection with the API. It receives the ID of the run and the address of the database through a private pipe, never on the command line. So it always works on the same database as the API.
+- A run moves only forward: `pending` → `running` → `completed` or `failed`. Every change is one `UPDATE` that names the state it expects. When a run is already `failed`, the `UPDATE` of a late process finds no row, and its results are thrown away.
+- Each run has one process and is never tried again, so the ID and the state are enough to recognise a late process.
+- The database refuses impossible states, such as a `failed` run with results, and a second active run.
+
+**2. Connections and orphan processes.**
+
+- The process has its own small set of connections and closes it at the end. One connection stays open for the whole run and holds an advisory lock of PostgreSQL. The results are read in one short transaction. No transaction is open during the calculation.
+- PostgreSQL releases the lock when the process ends in any way. So "the lock is free" means that nothing is being calculated. A process ID would not be a proof, because the system uses the numbers again.
+- The API stops the process when it stops itself, or after 10 minutes. If the API is killed, the process notices that its parent is gone and stops by itself.
+- An interrupted run becomes `failed` at once if the API is running, otherwise at the next start of the API or the next `POST`.
+
+**3. `UNIQUE NULLS NOT DISTINCT`** exists since PostgreSQL 15. The project uses the image `postgres:17`; the real server is 17.12. An older server would refuse the migration with a syntax error, and change nothing. SQLAlchemy 2.1 and Alembic 1.20 know the option, and `alembic check` reports when it is missing.
+
+**4. Fingerprint of the data.** The fingerprint saved with predictions contains internal IDs, so it is only comparable inside one database. A run uses another one, per league: season, kick-off, moment when the result was known, names of the teams and goals, in a fixed order. The same results give the same fingerprint in any database, whatever the order of the import. All results are read in one transaction, so an import at the same time cannot mix old and new ones.
+
+The same fingerprint and model version give the same numbers, apart from the last digits, which can depend on the computer and the library versions.
+
+**5. No leakage between the splits.**
+
+| Split | Seasons measured | Latest results that the models can learn from |
+|---|---|---|
+| `validation` | 2023/24 | Those known before each match day of 2023/24. Later seasons are not even loaded into the models |
+| `holdout` | 2024/25, 2025/26 | Those known before each match day. 2023/24 is history by then, as the specification asks in section 10.3. 2026/27 is never used |
+
+- A model reaches past results only through `known_matches`, with the first kick-off of the day as the limit.
+- The settings are frozen in the code. A request has no field for settings or seasons, so a run cannot be used to tune on the holdout.
+
+**6. `evaluation_results` never changes.** The calculation reads through a connection on which PostgreSQL itself refuses every change. The only table that a run writes is `backtest_runs`. The code that saves official results is not called.
 
 ## 9. Tests
 
@@ -206,6 +243,10 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 **5.4 — Backtesting API.** Migration `0003` with the new table and the unique constraint, the three endpoints, the separate process.
 - Accepted when: a run gives the same numbers as the command line; custom settings and 2026/27 are refused; the official results do not change; the database refuses a duplicate evaluation result, also for the results over all matches; the migration can be applied and reverted.
+- **State on 2026-12-28:** all criteria are met on copies of the data. The step is finished only after the review of the owner and the migration of the real database, which needs a separate approval:
+  1. Stop the API. Make a new backup, and restore it in a separate container to check it.
+  2. `alembic upgrade head`, then `alembic check`. Compare every table with its state before.
+  3. To go back, the earlier code also works with the new schema. `alembic downgrade 0002` removes the constraint and the table, so export `backtest_runs` first.
 
 **5.5 — Frontend foundation.** Routes, typed client, layout, shared states, freshness banner, test tools.
 - Accepted when: types match the backend; loading, error, empty and outdated states are tested; the layout works on a phone and on a desktop.
@@ -229,12 +270,13 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 ## Decisions of the owner
 
-The first four were approved on 2026-12-25, the fifth on 2026-12-28.
+The first four were approved on 2026-12-25, the last two on 2026-12-28.
 
 1. **New dependencies.** Recharts is already approved in the specification. New ones: `react-router` for the pages; for development only, `vitest`, `@testing-library/react`, `jsdom`, `@playwright/test` and `openapi-typescript`. Each one is installed only in the step that needs it.
 2. **New table `backtest_runs`**, with the state and results of each run.
 3. **Outdated predictions** are shown with a visible label. They must never be confused with current predictions.
 4. **Predictions are saved, then read**, for the reasons in section 4.
 5. **Unique constraint on `evaluation_results`**, in migration `0003` of step 5.4.
+6. **Models of a backtest:** the three models in use and the reference, not the earlier versions.
 
 The owner also asked for this order in every step: check the requirements, implement, test, present the changes and results, and only then commit and push.

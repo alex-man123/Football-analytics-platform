@@ -121,7 +121,23 @@ def results_fingerprint(known: pd.DataFrame) -> str:
     A new, corrected, withdrawn or moved match gives another fingerprint. The same results
     always give the same one, so a prediction can say exactly which results it is based on.
     """
-    plain = known[COLUMNS].copy()
+    return hash_table(known[COLUMNS])
+
+
+def portable_fingerprint(results: pd.DataFrame, team_names: dict[int, str]) -> str:
+    """Like results_fingerprint, but the same in every database.
+
+    IDs depend on the order in which a database was filled. So the names of the teams are
+    used, and matches with the same kick-off are ordered by them.
+    """
+    plain = results[COLUMNS].drop(columns="match_id")
+    for column in ("home_team_id", "away_team_id"):
+        plain[column] = plain[column].map(team_names)
+    return hash_table(plain.sort_values(["kickoff_at", "home_team_id", "away_team_id"]))
+
+
+def hash_table(matches: pd.DataFrame) -> str:
+    plain = matches.copy()
     for column in ("kickoff_at", "available_at"):
         # Whole microseconds do not depend on how pandas writes dates.
         plain[column] = plain[column].dt.tz_convert(None).astype("datetime64[us]").astype("int64")

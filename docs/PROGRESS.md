@@ -16,7 +16,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.1 — API foundation | Finished |
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
-| 5.4 — Backtesting API | Not started |
+| 5.4 — Backtesting API | Implemented and checked on copies. Waits for the owner's review; the real database is still at migration `0002` |
 | 5.5 — Frontend foundation | Not started |
 | 5.6 — Fixtures and Match Analysis | Not started |
 | 5.7 — Predictions and Dashboard | Not started |
@@ -47,6 +47,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`. The owner merged it into `main` through pull request #4
 - [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup. The owner merged it into `main` through pull request #5
 - [x] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). The owner merged it into `main` through pull request #6
+- [ ] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Steps 5.4.1 to 5.4.6 are done. Step 5.4.7, the migration of the real database, needs a separate approval
 
 ### Phase 4
 
@@ -232,6 +233,11 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | Conclusions about the models come only from the holdout. The validation season chose the settings, so its verdicts are not proof | The clear Over/Under verdicts of the validation season are not confirmed by the holdout |
 | 2026-12-28 | Owner: step 5.3 is finished. Issues 39 to 44 stay open, with the priorities below | The final audit found all acceptance criteria met. These issues do not block them |
 | 2026-12-28 | Owner: migration `0003` of step 5.4 also adds a unique constraint to `evaluation_results` | Only the code prevents duplicates today; the database would accept them. There are none |
+| 2026-12-28 | Owner: a backtest can use the three models in use, always with the reference. Earlier versions cannot be requested | Their results are already in `/models/performance`, and they would almost double the calculation |
+| 2026-12-28 | Owner: steps 5.4.1 to 5.4.6 in one cycle; the migration of the real database only after a separate approval | The code can be reviewed before any real data is touched |
+| 2026-12-28 | The process of a backtest is found alive by an advisory lock of PostgreSQL, not by its process ID | The lock disappears with the process. The system uses process IDs again |
+| 2026-12-28 | The process notices the end of the API through `multiprocessing`, not through its standard input | On Windows, a process that waits for its standard input stops forever while it loads NumPy |
+| 2026-12-28 | A backtest has its own fingerprint of the data, with team names instead of IDs | The one saved with predictions changes when the database is built again |
 | 2026-12-27 | Owner: a conflict has no endpoint of its own; failed imports get no table for now | The warnings and `/data-quality` show the conflicts. Saving failed imports is optional |
 
 ## Known issues and risks
@@ -285,12 +291,34 @@ State of the repository and computer before Phase 1.
 | 45 | The rule about days is strict. If one provider keeps the old date of a match that was moved, a correct result is in conflict and is not used until that provider corrects the date. How often this happens is not known | Count the conflicts at the first real football-data.org import, on a copy, before using it for predictions | 5 |
 | 46 | A report that the import refuses, for example with a date outside the season, takes no part in the comparison. The result stays verified; the refused report is listed under `issues` in `/data-quality` | Accepted: a refused report is not trusted, and it is not hidden | 5 |
 | 47 | If another provider gives a later hour, up to 12 hours, the result is not used until 3 hours after that hour. No warning says so | Accepted: it ends by itself in less than a day | 5 |
+| 48 | With `uvicorn --reload`, saving a Python file restarts the API and interrupts a running backtest | Accepted: it happens only during development, and the run is marked as `interrupted` | 5 |
+| 49 | If the API is killed and the database does not work at its next start, the interrupted run is shown as `running` until the next `POST` or the next start | Accepted: GET requests must not write | 5 |
+| 50 | If PostgreSQL restarts during a run, the lock is lost. A second run could start while the first one is still calculating | Accepted: the API stops the first process when it starts the second, and a run marked as `failed` cannot be changed | 5 |
+| 51 | The code of step 5.4 needs migration `0003`. Before it, the three new endpoints answer `500` and the start of the API logs a warning. All other endpoints work | Solved by step 5.4.7 | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.4, run on 2026-12-28
+
+Everything ran in a separate container, with invented data or with a copy of the real data. Migration `0003` was not applied to the real database, which was only read.
+
+| Check | Result |
+|---|---|
+| `pytest` | 804 passed, of which 98 new; 1 deprecation warning (issue 15) |
+| Deliberate mistakes put into copies of the code | 38 of 38 found by the tests |
+| Migration on the copy: apply, revert, apply again | The 296 evaluation results stay identical. After reverting, a dump of the whole database equals the original one |
+| Run through a real server on the copy, both leagues | Validation 18 s, holdout 25 s. All 176 results, with their intervals and verdicts, equal the official ones |
+| `evaluation_results` and `model_versions` after the runs | Not one row was written, not even with the same values |
+| Six requests at the same moment, ten times | Always one `202` and five `409` |
+| Server killed during a run | The process of the run ended too. The run became `failed` at the next start, and a new run worked |
+| `uvicorn --reload` during a run, in a real console | Restarted in under one second. The run is `failed`, with `interrupted` |
+| `compare --save`, three at the same time, and `generate` on the new schema | Nothing new to save; all rows identical |
+| `npm run build`, `alembic check` | Passed; no other migration needed |
+| Real database, `.env` and backup | Unchanged |
 
 ### Step 5.3, correction after the review, run on 2026-12-28
 

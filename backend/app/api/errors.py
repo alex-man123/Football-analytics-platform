@@ -12,14 +12,17 @@ from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException
 
+from app.db.errors import describe_database_error
 from app.schemas.common import ErrorDetail, ErrorInfo, ErrorResponse
-from app.services.errors import NotFoundError
+from app.services.errors import ConflictError, NotFoundError, ServiceError, StartError
 
 logger = logging.getLogger(__name__)
 
 # For the documentation of the endpoints.
 INVALID = {422: {"model": ErrorResponse, "description": "Invalid parameter"}}
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Not found"}}
+CONFLICT = {409: {"model": ErrorResponse, "description": "Not possible in the present state"}}
+NOT_STARTED = {500: {"model": ErrorResponse, "description": "The process could not start"}}
 UNAVAILABLE = {503: {"model": ErrorResponse, "description": "Database unavailable"}}
 
 
@@ -34,8 +37,15 @@ def error_response(
     return JSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
-def handle_not_found(request: Request, error: NotFoundError) -> JSONResponse:
-    return error_response(404, error.code, error.message)
+SERVICE_ERRORS: dict[type[ServiceError], int] = {
+    NotFoundError: 404,
+    ConflictError: 409,
+    StartError: 500,
+}
+
+
+def handle_service_error(request: Request, error: ServiceError) -> JSONResponse:
+    return error_response(SERVICE_ERRORS[type(error)], error.code, error.message)
 
 
 def handle_invalid_request(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -54,12 +64,7 @@ def handle_http_error(request: Request, error: HTTPException) -> JSONResponse:
 
 
 def handle_database_error(request: Request, error: SQLAlchemyError) -> JSONResponse:
-    # The message is not logged, because it holds connection details and query values. The
-    # type and the error code of PostgreSQL say what happened.
-    problem = type(error).__name__
-    sqlstate = getattr(getattr(error, "orig", None), "sqlstate", None)
-    if sqlstate:
-        problem += f", SQLSTATE {sqlstate}"
+    problem = describe_database_error(error)
     if isinstance(error, (OperationalError, InterfaceError, PoolTimeoutError)):
         logger.error("Database error at %s: %s", request.url.path, problem)
         return error_response(503, "database_unavailable", "The database is not available.")
@@ -80,7 +85,7 @@ def internal_error() -> JSONResponse:
 
 
 def register_error_handlers(app: FastAPI) -> None:
-    app.add_exception_handler(NotFoundError, handle_not_found)
+    app.add_exception_handler(ServiceError, handle_service_error)
     app.add_exception_handler(RequestValidationError, handle_invalid_request)
     app.add_exception_handler(HTTPException, handle_http_error)
     app.add_exception_handler(SQLAlchemyError, handle_database_error)
