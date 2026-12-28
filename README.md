@@ -89,7 +89,10 @@ py -3.12 -m venv .venv
 ```powershell
 cd ..\frontend
 npm ci
+npm run types:install
 ```
+
+The last command installs the generator of the API types. It has its own folder, `frontend/tools/api-types`, because it needs TypeScript 5, while the application uses TypeScript 7.
 
 ### 5. Import football data
 
@@ -138,6 +141,20 @@ Frontend type check and production build:
 cd frontend
 npm run build
 ```
+
+### After a change in the API
+
+The TypeScript types are generated from the backend, never written by hand:
+
+```powershell
+cd backend
+.venv\Scripts\python -m app.api.contract
+cd ..\frontend
+npm run types:generate
+npm run build
+```
+
+The first command writes `frontend/openapi.json`, the second `frontend/src/api/schema.d.ts`. Commit both. If one is forgotten, `pytest` or `npm run build` fails. The database is not needed.
 
 ## Football data
 

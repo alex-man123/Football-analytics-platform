@@ -61,7 +61,8 @@ No other framework or dependency without a clear justification and the owner's a
 - `backend/app/evaluation/` — `splits.py`, `metrics.py`, `backtest.py`, `tuning.py`, `comparison.py`, `run.py` (one evaluation for the API, read-only)
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
-- `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
+- `frontend/src/` — React app; `api/schema.d.ts` holds the types generated from the backend; never edit it by hand
+- `frontend/openapi.json` — API contract, exported from the backend; `frontend/tools/api-types/` — type generator with its own TypeScript 5
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
@@ -80,6 +81,7 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
 - Frontend (in `frontend`): `npm run dev`, `npm run build`
+- After an API change: `.venv\Scripts\python -m app.api.contract` (in `backend`), then `npm run types:generate` (in `frontend`)
 
 ## Critical rules
 

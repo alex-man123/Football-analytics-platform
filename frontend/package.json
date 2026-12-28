@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "types:install": "npm --prefix tools/api-types ci",
+    "types:generate": "npm --prefix tools/api-types run generate",
+    "types:check": "npm --prefix tools/api-types run check",
+    "build": "npm run types:check && tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

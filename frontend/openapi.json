@@ -1,0 +1,3370 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Sports Predictor API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Read Health",
+        "description": "Report whether the API is running and can query the database.",
+        "operationId": "read_health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Read Leagues",
+        "description": "All leagues, and whether their data is up to date.",
+        "operationId": "read_leagues_api_v1_leagues_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeagueItem"
+                  },
+                  "type": "array",
+                  "title": "Response Read Leagues Api V1 Leagues Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/seasons": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Read Seasons",
+        "description": "Seasons, from the newest to the oldest.",
+        "operationId": "read_seasons_api_v1_seasons_get",
+        "parameters": [
+          {
+            "name": "league",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeasonItem"
+                  },
+                  "title": "Response Read Seasons Api V1 Seasons Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teams": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Read Teams",
+        "description": "Teams in alphabetical order. The search ignores accents and capital letters.",
+        "operationId": "read_teams_api_v1_teams_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items on a page",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Items on a page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          },
+          {
+            "name": "league",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "description": "Year when the season starts: 2026 for 2026/27"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the name",
+              "title": "Search"
+            },
+            "description": "Part of the name"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TeamItem_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fixtures": {
+      "get": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Read Fixtures",
+        "description": "Matches that have not started, from the nearest. Days are in UTC.",
+        "operationId": "read_fixtures_api_v1_fixtures_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items on a page",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Items on a page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          },
+          {
+            "name": "league",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "description": "Year when the season starts: 2026 for 2026/27"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day, in UTC",
+              "examples": [
+                "2026-12-26"
+              ],
+              "title": "From"
+            },
+            "description": "First day, in UTC"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, included, in UTC",
+              "examples": [
+                "2026-12-31"
+              ],
+              "title": "To"
+            },
+            "description": "Last day, included, in UTC"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_FixtureItem_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matches/{match_id}": {
+      "get": {
+        "tags": [
+          "matches"
+        ],
+        "summary": "Read Match",
+        "description": "One match, with what every provider reported about it.",
+        "operationId": "read_match_api_v1_matches__match_id__get",
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Match Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teams/{team_id}/form": {
+      "get": {
+        "tags": [
+          "teams"
+        ],
+        "summary": "Read Team Form",
+        "description": "Last matches of a team, using only the results known at the chosen moment.",
+        "operationId": "read_team_form_api_v1_teams__team_id__form_get",
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Team Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A moment with its time zone. Default: now",
+              "examples": [
+                "2026-01-31T15:00:00Z"
+              ],
+              "title": "Before"
+            },
+            "description": "A moment with its time zone. Default: now"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamFormAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/data-quality": {
+      "get": {
+        "tags": [
+          "data quality"
+        ],
+        "summary": "Read Data Quality",
+        "description": "Freshness of each league, state of each provider and quality of each season.",
+        "operationId": "read_data_quality_api_v1_data_quality_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataQuality"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions": {
+      "get": {
+        "tags": [
+          "predictions"
+        ],
+        "summary": "Read Predictions",
+        "description": "Upcoming matches that have a prediction, from the nearest. Check the state of each one.",
+        "operationId": "read_predictions_api_v1_predictions_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items on a page",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Items on a page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          },
+          {
+            "name": "league",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dixon-coles",
+                "poisson",
+                "elo"
+              ],
+              "type": "string",
+              "default": "dixon-coles",
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UpcomingPrediction_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions/{match_id}": {
+      "get": {
+        "tags": [
+          "predictions"
+        ],
+        "summary": "Read Match Predictions",
+        "description": "All markets of one match, from every model in use.",
+        "operationId": "read_match_predictions_api_v1_predictions__match_id__get",
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Match Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchPredictions"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Read Models",
+        "description": "Every saved version of the models, with its settings.",
+        "operationId": "read_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModelItem"
+                  },
+                  "type": "array",
+                  "title": "Response Read Models Api V1 Models Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/performance": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Read Performance",
+        "description": "Results on past seasons. Without league and season: over all matches, with verdicts.",
+        "operationId": "read_performance_api_v1_models_performance_get",
+        "parameters": [
+          {
+            "name": "split",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetSplit",
+              "description": "holdout: seasons that never influenced the models. validation: the season used to choose the settings, so it can look too good",
+              "default": "holdout"
+            },
+            "description": "holdout: seasons that never influenced the models. validation: the season used to choose the settings, so it can look too good"
+          },
+          {
+            "name": "league",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "description": "Year when the season starts: 2026 for 2026/27"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "1x2",
+                    "over_under_0.5",
+                    "over_under_1.5",
+                    "over_under_2.5",
+                    "over_under_3.5",
+                    "both_teams_to_score",
+                    "exact_score"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PerformanceItem"
+                  },
+                  "title": "Response Read Performance Api V1 Models Performance Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backtesting/runs": {
+      "post": {
+        "tags": [
+          "backtesting"
+        ],
+        "summary": "Start Run",
+        "description": "Evaluate the models in use again. Ask for the run in the Location header until it ends.\n\nThe settings are frozen. The official results in /models/performance never change.",
+        "operationId": "start_run_api_v1_backtesting_runs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestRunItem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not possible in the present state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The process could not start",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "backtesting"
+        ],
+        "summary": "Read Runs",
+        "description": "Every run from the newest, without its results.",
+        "operationId": "read_runs_api_v1_backtesting_runs_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Items on a page",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Items on a page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BacktestRunItem_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backtesting/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "backtesting"
+        ],
+        "summary": "Read Run",
+        "description": "The state of a run, and its results when it is completed.",
+        "operationId": "read_run_api_v1_backtesting_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestRunDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BacktestData": {
+        "properties": {
+          "league": {
+            "type": "string",
+            "title": "League"
+          },
+          "results": {
+            "type": "integer",
+            "title": "Results"
+          },
+          "latest_result_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Latest Result At"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "league",
+          "results",
+          "latest_result_at",
+          "fingerprint"
+        ],
+        "title": "BacktestData",
+        "description": "The results of one league that the models could use."
+      },
+      "BacktestRequest": {
+        "properties": {
+          "split": {
+            "$ref": "#/components/schemas/DatasetSplit",
+            "description": "Must be chosen each time. holdout: seasons that never influenced the models. validation: the season used to choose the settings"
+          },
+          "models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "dixon-coles",
+                    "poisson",
+                    "elo"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Models",
+            "description": "All models in use if missing. The reference is always added"
+          },
+          "leagues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leagues",
+            "description": "All leagues if missing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "split"
+        ],
+        "title": "BacktestRequest",
+        "description": "What to evaluate. There are no settings and no seasons, so nothing can be tuned."
+      },
+      "BacktestResults": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestData"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "performance": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceItem"
+            },
+            "type": "array",
+            "title": "Performance"
+          },
+          "note": {
+            "type": "string",
+            "const": "A repeated run on the same matches only shows that the calculation is reproducible. It is not an independent validation.",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method",
+          "data",
+          "performance",
+          "note"
+        ],
+        "title": "BacktestResults"
+      },
+      "BacktestRunDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BacktestStatus"
+          },
+          "request": {
+            "$ref": "#/components/schemas/BacktestScope"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interrupted",
+                  "timeout",
+                  "not_started",
+                  "insufficient_data",
+                  "database_error",
+                  "calculation_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Type"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "results": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BacktestResults"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "request",
+          "error_type",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "results"
+        ],
+        "title": "BacktestRunDetail"
+      },
+      "BacktestRunItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BacktestStatus"
+          },
+          "request": {
+            "$ref": "#/components/schemas/BacktestScope"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interrupted",
+                  "timeout",
+                  "not_started",
+                  "insufficient_data",
+                  "database_error",
+                  "calculation_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Type"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "request",
+          "error_type",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "BacktestRunItem"
+      },
+      "BacktestScope": {
+        "properties": {
+          "split": {
+            "$ref": "#/components/schemas/DatasetSplit"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelLabel"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "leagues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Leagues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "split",
+          "models",
+          "leagues"
+        ],
+        "title": "BacktestScope",
+        "description": "What a run evaluates, with everything filled in."
+      },
+      "BacktestStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "BacktestStatus",
+        "description": "A run only moves forward. A finished one never changes again."
+      },
+      "BothTeamsToScore": {
+        "properties": {
+          "yes": {
+            "type": "number",
+            "title": "Yes"
+          },
+          "no": {
+            "type": "number",
+            "title": "No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "yes",
+          "no"
+        ],
+        "title": "BothTeamsToScore"
+      },
+      "Comparison": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "difference": {
+            "type": "number",
+            "title": "Difference"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "better",
+              "not_clear",
+              "worse"
+            ],
+            "title": "Verdict"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "version",
+          "difference",
+          "low",
+          "high",
+          "verdict"
+        ],
+        "title": "Comparison",
+        "description": "Difference in Log Loss from another model on the same matches. Negative is better."
+      },
+      "ConflictItem": {
+        "properties": {
+          "match_id": {
+            "type": "integer",
+            "title": "Match Id"
+          },
+          "home_team": {
+            "type": "string",
+            "title": "Home Team"
+          },
+          "away_team": {
+            "type": "string",
+            "title": "Away Team"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ValueDifference"
+            },
+            "type": "array",
+            "title": "Decisions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_id",
+          "home_team",
+          "away_team",
+          "decisions"
+        ],
+        "title": "ConflictItem"
+      },
+      "DataQuality": {
+        "properties": {
+          "leagues": {
+            "items": {
+              "$ref": "#/components/schemas/LeagueItem"
+            },
+            "type": "array",
+            "title": "Leagues"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderStatus"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/SeasonQualityItem"
+            },
+            "type": "array",
+            "title": "Seasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "leagues",
+          "providers",
+          "seasons"
+        ],
+        "title": "DataQuality"
+      },
+      "DatasetSplit": {
+        "type": "string",
+        "enum": [
+          "validation",
+          "holdout"
+        ],
+        "title": "DatasetSplit"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorInfo": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array",
+            "title": "Details",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorInfo"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "description": "Every error of the API has this shape."
+      },
+      "ExactScore": {
+        "properties": {
+          "home": {
+            "type": "integer",
+            "title": "Home"
+          },
+          "away": {
+            "type": "integer",
+            "title": "Away"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home",
+          "away",
+          "probability"
+        ],
+        "title": "ExactScore"
+      },
+      "ExpectedGoals": {
+        "properties": {
+          "home": {
+            "type": "number",
+            "title": "Home"
+          },
+          "away": {
+            "type": "number",
+            "title": "Away"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home",
+          "away"
+        ],
+        "title": "ExpectedGoals"
+      },
+      "FixtureItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "league": {
+            "type": "string",
+            "title": "League"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season"
+          },
+          "matchday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchday"
+          },
+          "kickoff_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Kickoff At"
+          },
+          "kickoff_confirmed": {
+            "type": "boolean",
+            "title": "Kickoff Confirmed"
+          },
+          "home_team": {
+            "$ref": "#/components/schemas/TeamName"
+          },
+          "away_team": {
+            "$ref": "#/components/schemas/TeamName"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "league",
+          "season",
+          "matchday",
+          "kickoff_at",
+          "kickoff_confirmed",
+          "home_team",
+          "away_team"
+        ],
+        "title": "FixtureItem"
+      },
+      "FormMatch": {
+        "properties": {
+          "match_id": {
+            "type": "integer",
+            "title": "Match Id"
+          },
+          "kickoff_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Kickoff At"
+          },
+          "kickoff_confirmed": {
+            "type": "boolean",
+            "title": "Kickoff Confirmed"
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "home",
+              "away"
+            ],
+            "title": "Venue"
+          },
+          "opponent": {
+            "$ref": "#/components/schemas/TeamName"
+          },
+          "goals_for": {
+            "type": "integer",
+            "title": "Goals For"
+          },
+          "goals_against": {
+            "type": "integer",
+            "title": "Goals Against"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "win",
+              "draw",
+              "loss"
+            ],
+            "title": "Outcome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_id",
+          "kickoff_at",
+          "kickoff_confirmed",
+          "venue",
+          "opponent",
+          "goals_for",
+          "goals_against",
+          "outcome"
+        ],
+        "title": "FormMatch",
+        "description": "A match from the point of view of the team."
+      },
+      "FormSummary": {
+        "properties": {
+          "matches": {
+            "type": "integer",
+            "title": "Matches"
+          },
+          "wins": {
+            "type": "integer",
+            "title": "Wins"
+          },
+          "draws": {
+            "type": "integer",
+            "title": "Draws"
+          },
+          "losses": {
+            "type": "integer",
+            "title": "Losses"
+          },
+          "average_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Points"
+          },
+          "average_goals_for": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Goals For"
+          },
+          "average_goals_against": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Goals Against"
+          },
+          "average_goal_difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Goal Difference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matches",
+          "wins",
+          "draws",
+          "losses",
+          "average_points",
+          "average_goals_for",
+          "average_goals_against",
+          "average_goal_difference"
+        ],
+        "title": "FormSummary",
+        "description": "The last known matches of a team. The averages are empty without matches."
+      },
+      "Freshness": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "outdated"
+            ],
+            "title": "Status"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "missing_results",
+                "no_known_results",
+                "no_recent_import"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "latest_result_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Result At"
+          },
+          "missing_results": {
+            "type": "integer",
+            "title": "Missing Results"
+          },
+          "imports": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderImport"
+            },
+            "type": "array",
+            "title": "Imports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "reasons",
+          "latest_result_at",
+          "missing_results",
+          "imports"
+        ],
+        "title": "Freshness",
+        "description": "Whether the data is up to date. Nothing based on outdated data is current."
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "title": "HealthResponse"
+      },
+      "LeagueItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "country",
+          "freshness"
+        ],
+        "title": "LeagueItem"
+      },
+      "MatchDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "league": {
+            "type": "string",
+            "title": "League"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season"
+          },
+          "matchday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchday"
+          },
+          "kickoff_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Kickoff At"
+          },
+          "kickoff_confirmed": {
+            "type": "boolean",
+            "title": "Kickoff Confirmed"
+          },
+          "home_team": {
+            "$ref": "#/components/schemas/TeamName"
+          },
+          "away_team": {
+            "$ref": "#/components/schemas/TeamName"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "awaiting_result",
+              "finished",
+              "postponed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validation_status": {
+            "$ref": "#/components/schemas/ValidationStatus"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/ValueDifference"
+            },
+            "type": "array",
+            "title": "Differences"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRecord"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "league",
+          "season",
+          "matchday",
+          "kickoff_at",
+          "kickoff_confirmed",
+          "home_team",
+          "away_team",
+          "status",
+          "score",
+          "validation_status",
+          "provider",
+          "differences",
+          "sources"
+        ],
+        "title": "MatchDetail"
+      },
+      "MatchPredictions": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/FixtureItem"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "awaiting_result",
+              "finished",
+              "postponed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionDetail"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "missing_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_generated",
+                  "not_generated_before_kickoff"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match",
+          "status",
+          "predictions",
+          "missing_reason"
+        ],
+        "title": "MatchPredictions"
+      },
+      "MatchScore": {
+        "properties": {
+          "home": {
+            "type": "integer",
+            "title": "Home"
+          },
+          "away": {
+            "type": "integer",
+            "title": "Away"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home",
+          "away"
+        ],
+        "title": "MatchScore",
+        "description": "Goals after 90 minutes."
+      },
+      "MatchStatus": {
+        "type": "string",
+        "enum": [
+          "scheduled",
+          "finished",
+          "postponed",
+          "cancelled"
+        ],
+        "title": "MatchStatus"
+      },
+      "ModelItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "main",
+              "comparison",
+              "earlier_version",
+              "reference"
+            ],
+            "title": "Role"
+          },
+          "configuration": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Configuration"
+          },
+          "training_info": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Info"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "role",
+          "configuration",
+          "training_info",
+          "created_at"
+        ],
+        "title": "ModelItem"
+      },
+      "ModelLabel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "ModelLabel"
+      },
+      "ModelName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "main",
+              "comparison",
+              "earlier_version",
+              "reference"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "role"
+        ],
+        "title": "ModelName"
+      },
+      "OutcomeProbabilities": {
+        "properties": {
+          "home": {
+            "type": "number",
+            "title": "Home"
+          },
+          "draw": {
+            "type": "number",
+            "title": "Draw"
+          },
+          "away": {
+            "type": "number",
+            "title": "Away"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home",
+          "draw",
+          "away"
+        ],
+        "title": "OutcomeProbabilities",
+        "description": "The 1X2 market."
+      },
+      "OverUnder": {
+        "properties": {
+          "line": {
+            "type": "number",
+            "title": "Line"
+          },
+          "over": {
+            "type": "number",
+            "title": "Over"
+          },
+          "under": {
+            "type": "number",
+            "title": "Under"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "over",
+          "under"
+        ],
+        "title": "OverUnder"
+      },
+      "Page_BacktestRunItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestRunItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[BacktestRunItem]"
+      },
+      "Page_FixtureItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FixtureItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[FixtureItem]"
+      },
+      "Page_TeamItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[TeamItem]"
+      },
+      "Page_UpcomingPrediction_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UpcomingPrediction"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[UpcomingPrediction]"
+      },
+      "PerformanceItem": {
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/ModelName"
+          },
+          "split": {
+            "$ref": "#/components/schemas/DatasetSplit"
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "1x2",
+              "over_under_0.5",
+              "over_under_1.5",
+              "over_under_2.5",
+              "over_under_3.5",
+              "both_teams_to_score",
+              "exact_score"
+            ],
+            "title": "Market"
+          },
+          "league": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "League"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metrics"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "type": "array",
+            "title": "Comparisons"
+          },
+          "limitations": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "split",
+          "market",
+          "league",
+          "season",
+          "period_start",
+          "period_end",
+          "sample_size",
+          "metrics",
+          "comparisons",
+          "limitations"
+        ],
+        "title": "PerformanceItem"
+      },
+      "PredictionDetail": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "data_cutoff_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Data Cutoff At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "current",
+              "outdated",
+              "superseded",
+              "closed"
+            ],
+            "title": "State"
+          },
+          "state_reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "missing_results",
+                "conflicting_results",
+                "no_recent_import",
+                "results_changed",
+                "match_started",
+                "match_postponed",
+                "match_cancelled"
+              ]
+            },
+            "type": "array",
+            "title": "State Reasons"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "reduced"
+            ],
+            "title": "Confidence"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/OutcomeProbabilities"
+          },
+          "expected_goals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpectedGoals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_likely_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExactScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "over_under": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OverUnder"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over Under"
+          },
+          "both_teams_to_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BothTeamsToScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exact_scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExactScore"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exact Scores"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/PredictionInputs"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "diagnostics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Diagnostics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "version",
+          "generated_at",
+          "data_cutoff_at",
+          "state",
+          "state_reasons",
+          "confidence",
+          "outcome",
+          "expected_goals",
+          "most_likely_score",
+          "over_under",
+          "both_teams_to_score",
+          "exact_scores",
+          "inputs",
+          "warnings",
+          "diagnostics"
+        ],
+        "title": "PredictionDetail"
+      },
+      "PredictionInputs": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "results": {
+            "type": "integer",
+            "title": "Results"
+          },
+          "latest_result_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Result At"
+          },
+          "missing_results": {
+            "type": "integer",
+            "title": "Missing Results"
+          },
+          "conflicting_results": {
+            "type": "integer",
+            "title": "Conflicting Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fingerprint",
+          "results",
+          "latest_result_at",
+          "missing_results",
+          "conflicting_results"
+        ],
+        "title": "PredictionInputs",
+        "description": "The data behind a prediction. It is saved with it, to know later if it is still valid."
+      },
+      "PredictionSummary": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "data_cutoff_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Data Cutoff At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "current",
+              "outdated",
+              "superseded",
+              "closed"
+            ],
+            "title": "State"
+          },
+          "state_reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "missing_results",
+                "conflicting_results",
+                "no_recent_import",
+                "results_changed",
+                "match_started",
+                "match_postponed",
+                "match_cancelled"
+              ]
+            },
+            "type": "array",
+            "title": "State Reasons"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "reduced"
+            ],
+            "title": "Confidence"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/OutcomeProbabilities"
+          },
+          "expected_goals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpectedGoals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_likely_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExactScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "version",
+          "generated_at",
+          "data_cutoff_at",
+          "state",
+          "state_reasons",
+          "confidence",
+          "outcome",
+          "expected_goals",
+          "most_likely_score"
+        ],
+        "title": "PredictionSummary"
+      },
+      "ProviderImport": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "last_import_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Import At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "last_import_at"
+        ],
+        "title": "ProviderImport"
+      },
+      "ProviderStatus": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_configured",
+              "never_imported",
+              "imported"
+            ],
+            "title": "Status"
+          },
+          "last_import_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Import At"
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "status",
+          "last_import_at",
+          "records"
+        ],
+        "title": "ProviderStatus"
+      },
+      "ReportedValue": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "value"
+        ],
+        "title": "ReportedValue"
+      },
+      "SeasonItem": {
+        "properties": {
+          "league": {
+            "type": "string",
+            "title": "League"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start_year": {
+            "type": "integer",
+            "title": "Start Year"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "league",
+          "label",
+          "start_year",
+          "start_date",
+          "end_date",
+          "is_current"
+        ],
+        "title": "SeasonItem"
+      },
+      "SeasonQualityItem": {
+        "properties": {
+          "league": {
+            "type": "string",
+            "title": "League"
+          },
+          "season": {
+            "type": "string",
+            "title": "Season"
+          },
+          "teams": {
+            "type": "integer",
+            "title": "Teams"
+          },
+          "expected_matches": {
+            "type": "integer",
+            "title": "Expected Matches"
+          },
+          "matches": {
+            "type": "integer",
+            "title": "Matches"
+          },
+          "verified": {
+            "type": "integer",
+            "title": "Verified"
+          },
+          "goalless_draws": {
+            "type": "integer",
+            "title": "Goalless Draws"
+          },
+          "upcoming": {
+            "type": "integer",
+            "title": "Upcoming"
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue"
+          },
+          "kickoff_not_confirmed": {
+            "type": "integer",
+            "title": "Kickoff Not Confirmed"
+          },
+          "confirmed_by_several_providers": {
+            "type": "integer",
+            "title": "Confirmed By Several Providers"
+          },
+          "records_by_provider": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Records By Provider"
+          },
+          "issues": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Issues"
+          },
+          "issue_details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issue Details"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictItem"
+            },
+            "type": "array",
+            "title": "Conflicts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "league",
+          "season",
+          "teams",
+          "expected_matches",
+          "matches",
+          "verified",
+          "goalless_draws",
+          "upcoming",
+          "overdue",
+          "kickoff_not_confirmed",
+          "confirmed_by_several_providers",
+          "records_by_provider",
+          "issues",
+          "issue_details",
+          "conflicts"
+        ],
+        "title": "SeasonQualityItem"
+      },
+      "SourceRecord": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kickoff_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kickoff At"
+          },
+          "kickoff_confirmed": {
+            "type": "boolean",
+            "title": "Kickoff Confirmed"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Seen At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "is_current",
+          "status",
+          "kickoff_at",
+          "kickoff_confirmed",
+          "score",
+          "first_seen_at",
+          "last_seen_at"
+        ],
+        "title": "SourceRecord",
+        "description": "What one provider reported about the match."
+      },
+      "TeamFormAnswer": {
+        "properties": {
+          "team": {
+            "$ref": "#/components/schemas/TeamName"
+          },
+          "before": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Before"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/FormSummary"
+          },
+          "home": {
+            "$ref": "#/components/schemas/FormSummary"
+          },
+          "away": {
+            "$ref": "#/components/schemas/FormSummary"
+          },
+          "recent_matches": {
+            "items": {
+              "$ref": "#/components/schemas/FormMatch"
+            },
+            "type": "array",
+            "title": "Recent Matches"
+          },
+          "relevant_matches": {
+            "type": "integer",
+            "title": "Relevant Matches"
+          },
+          "cold_start": {
+            "type": "boolean",
+            "title": "Cold Start"
+          },
+          "missing_results": {
+            "type": "integer",
+            "title": "Missing Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "team",
+          "before",
+          "overall",
+          "home",
+          "away",
+          "recent_matches",
+          "relevant_matches",
+          "cold_start",
+          "missing_results"
+        ],
+        "title": "TeamFormAnswer"
+      },
+      "TeamItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "country"
+        ],
+        "title": "TeamItem"
+      },
+      "TeamName": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TeamName"
+      },
+      "UpcomingPrediction": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/FixtureItem"
+          },
+          "prediction": {
+            "$ref": "#/components/schemas/PredictionSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match",
+          "prediction"
+        ],
+        "title": "UpcomingPrediction"
+      },
+      "ValidationStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "verified",
+          "conflict",
+          "rejected"
+        ],
+        "title": "ValidationStatus"
+      },
+      "ValueDifference": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "chosen": {
+            "type": "string",
+            "title": "Chosen"
+          },
+          "reported": {
+            "items": {
+              "$ref": "#/components/schemas/ReportedValue"
+            },
+            "type": "array",
+            "title": "Reported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "rule",
+          "chosen",
+          "reported"
+        ],
+        "title": "ValueDifference",
+        "description": "A difference between reports: what was reported, what was chosen and by which rule."
+      }
+    }
+  }
+}

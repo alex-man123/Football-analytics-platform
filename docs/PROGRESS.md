@@ -17,7 +17,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
-| 5.5 — Frontend foundation | Not started |
+| 5.5 — Frontend foundation | In progress: 5.5.1 implemented, waiting for the owner's review |
 | 5.6 — Fixtures and Match Analysis | Not started |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
@@ -240,6 +240,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | The process notices the end of the API through `multiprocessing`, not through its standard input | On Windows, a process that waits for its standard input stops forever while it loads NumPy |
 | 2026-12-28 | A backtest has its own fingerprint of the data, with team names instead of IDs | The one saved with predictions changes when the database is built again |
 | 2026-12-27 | Owner: a conflict has no endpoint of its own; failed imports get no table for now | The warnings and `/data-quality` show the conflicts. Saving failed imports is optional |
+| 2026-12-28 | Owner: the plan of step 5.5 is approved, in the substeps 5.5.1 to 5.5.7. Each one is checked and reported before the next one starts | Small steps that can be verified |
+| 2026-12-28 | Owner: `openapi-typescript` gets its own folder with TypeScript 5; the frontend stays on TypeScript 7.1.2 | Version 7.13.0 does not start with TypeScript 7 |
+| 2026-12-28 | Owner: `@testing-library/dom` may be added, only for development | Testing Library does not work without it. It is installed in step 5.5.2 |
+| 2026-12-28 | `openapi.json` and the generated types are committed. `pytest` compares the first with the API, and `npm run build` the second with the first | A change in the API cannot reach the frontend unseen, and is visible in the review |
 
 ## Known issues and risks
 
@@ -302,6 +306,19 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.1, API contract, run on 2026-12-28
+
+The tests ran in a separate container, and the deliberate changes in a copy of the project.
+
+| Check | Result |
+|---|---|
+| `pytest` | 814 passed, of which 10 new; 1 deprecation warning (issue 15) |
+| Three incompatible changes in the answer of `/leagues`: renamed field, other value, field that can be empty | `pytest` found all three. With only the contract exported again, `npm run types:check` found them. With new types, TypeScript 7 refused code that used the old ones |
+| Changes reverted | Both files identical to the project |
+| New installation in a copy, then `npm run build` | Passed |
+| `alembic check` | Passed; no migration needed |
+| Built JavaScript and CSS | Same names and sizes as before: the types do not reach the browser |
 
 ### Step 5.4.7, the real database, run on 2026-12-28
 
