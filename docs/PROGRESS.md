@@ -15,7 +15,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.0 — Synchronise | Finished |
 | 5.1 — API foundation | Finished |
 | 5.2 — Matches and quality | Finished |
-| 5.3 — Predictions and models | Implemented; a correction after the review waits for the owner's approval |
+| 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Not started |
 | 5.5 — Frontend foundation | Not started |
 | 5.6 — Fixtures and Match Analysis | Not started |
@@ -46,7 +46,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.1: common error format, pagination, data freshness, `/leagues`, `/seasons` and `/teams`. The owner merged steps 5.0 and 5.1 into `main` through pull request #3
 - [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`. The owner merged it into `main` through pull request #4
 - [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup. The owner merged it into `main` through pull request #5
-- [ ] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). Waits for the owner's approval
+- [x] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). The owner merged it into `main` through pull request #6
 
 ### Phase 4
 
@@ -230,6 +230,8 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | "Another day" means more than 12 hours between two confirmed times, or different days in UTC when a time is missing | Different hours or a wrong time zone change less, a match moved to another day usually more |
 | 2026-12-28 | A conflict counts immediately, without the 24 hours that a late result gets | Waiting does not settle a conflict |
 | 2026-12-28 | Conclusions about the models come only from the holdout. The validation season chose the settings, so its verdicts are not proof | The clear Over/Under verdicts of the validation season are not confirmed by the holdout |
+| 2026-12-28 | Owner: step 5.3 is finished. Issues 39 to 44 stay open, with the priorities below | The final audit found all acceptance criteria met. These issues do not block them |
+| 2026-12-28 | Owner: migration `0003` of step 5.4 also adds a unique constraint to `evaluation_results` | Only the code prevents duplicates today; the database would accept them. There are none |
 | 2026-12-27 | Owner: a conflict has no endpoint of its own; failed imports get no table for now | The warnings and `/data-quality` show the conflicts. Saving failed imports is optional |
 
 ## Known issues and risks
@@ -273,11 +275,11 @@ State of the repository and computer before Phase 1.
 | 35 | Failed imports are not saved, so the API cannot say that the last import failed. It shows only the date of the last success | Optional backlog. The owner decided on 2026-12-27 not to add a table now | 5 |
 | 36 | Every change in the results adds up to 1,260 predictions, about 3.7 MB | Accepted: the history is needed, and one import per round adds little | 5 |
 | 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. The interface should show the size of the difference too | 5 |
-| 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Corrected in two steps, waiting for approval.** The first correction depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
+| 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Resolved in step 5.3**, in two corrections. The first one depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
 | 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | Backlog: before step 5.6, and before any new model version | 5 |
 | 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | Backlog: before step 5.6 | 5 |
 | 41 | The list of predictions does not say why a `current` prediction has low confidence. The reason, a team with few recent matches, is only in the answer for one match | Backlog: before step 5.7 | 5 |
-| 42 | Without new results, a prediction stays `current` and `generate` does not renew it, although old matches lose weight. The same calculation differs by up to 1.7 percentage points after 30 days and 3.2 after 90. Elo does not change | Backlog. It matters mostly during the summer break | 5 |
+| 42 | Without new results, a prediction stays `current` and `generate` does not renew it, although old matches lose weight. The same calculation differs by up to 1.7 percentage points after 30 days and 3.7 after 90. Elo does not change | Backlog. It matters mostly during the summer break | 5 |
 | 43 | When matches without a result are postponed, a prediction becomes `current`, but its saved text still says "not up to date" until the next `generate` | Backlog | 5 |
 | 44 | On the day of a match without a confirmed time, the predictions of the league become `outdated` at 00:00 UTC, before the match can have started. All 210 future La Liga matches have only a date | Backlog. Solved by the times from football-data.org | 5 |
 | 45 | The rule about days is strict. If one provider keeps the old date of a match that was moved, a correct result is in conflict and is not used until that provider corrects the date. How often this happens is not known | Count the conflicts at the first real football-data.org import, on a copy, before using it for predictions | 5 |
@@ -297,7 +299,7 @@ Tested only in a separate container. The real database was only read. The second
 | Check | Result |
 |---|---|
 | `pytest` | 706 passed; 46 more than before the two corrections |
-| `tests/test_disputed_results.py`: 26 tests, from the import to every endpoint that depends on a result | Pass. 16 fail on the code in `main` and 13 on the first correction |
+| `tests/test_disputed_results.py`: 26 tests, from the import to every endpoint that depends on a result | Pass. 16 of them fail on the code before the corrections (`a7453bf`), and 13 on the first correction |
 | Deliberate mistakes put into copies of the code | 33 of 33 found by the tests |
 | Newest Premier League result on a copy of the real data, given another day by a second provider through the import | In conflict, not used, and all upcoming predictions of the league have the warning and low confidence, for a new date in the future, already past, and 21 days later. La Liga does not get the conflict warning. When the provider agrees again, everything returns to the earlier state |
 | The 1,260 saved predictions, calculated again | Identical probabilities, markets, diagnostics and warnings |

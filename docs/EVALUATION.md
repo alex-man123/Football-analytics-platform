@@ -1,6 +1,6 @@
 # Model Evaluation
 
-How the prediction models were tuned and measured in Phase 4. The settings in this document were committed before the holdout seasons were evaluated.
+How the prediction models were tuned and measured in Phase 4, with more goal lines measured in step 5.3. The settings in this document were committed before the holdout seasons were evaluated.
 
 ## Method
 
@@ -9,7 +9,7 @@ How the prediction models were tuned and measured in Phase 4. The settings in th
 | Data | Verified league results from OpenFootball, Premier League and La Liga |
 | Training | 2019/20 to 2022/23 |
 | Validation | 2023/24, used to choose settings |
-| Holdout | 2024/25 and 2025/26, used only once, after the settings were frozen |
+| Holdout | 2024/25 and 2025/26, measured only after the settings were frozen, and never used to choose them. It was measured more than once: see [below](#how-often-the-holdout-was-used) |
 | Not used | 2026/27, because it is incomplete and reserved for predictions |
 | Retraining | Before every match day, with all results known at the first kick-off of the day |
 
@@ -95,6 +95,18 @@ The season was interrupted and finished without spectators. Without it, the pred
 ## Results on the holdout seasons
 
 1,520 matches of 2024/25 and 2025/26, evaluated on 2026-12-24. The settings were already public in commit `0bbb055`. Nothing was changed after these results were seen. A second run gave identical numbers.
+
+### How often the holdout was used
+
+| Date | What was measured | Why |
+|---|---|---|
+| 2026-12-24 | 1X2, Over/Under 2.5, both teams to score and exact scores | First evaluation of the frozen models |
+| 2026-12-27 | Over/Under 0.5, 1.5 and 3.5 for the first time. The intervals and verdicts over all matches were saved for every market | The interface will show all four lines. The owner asked for this on 2026-12-25 |
+| 2026-12-27 and 2026-12-28 | The same results, calculated again | To check the code and the saved numbers |
+
+Every measurement used the same 1,520 matches, and the settings and training method of `0bbb055`. No setting was changed because of a result.
+
+**These are not independent validations.** Repeating a calculation on the same matches shows that it is reproducible, not that the models work on other matches. The three lines added later were measured on matches whose other results were already known, and the four lines depend on each other. So they do not confirm the first evaluation.
 
 ### 1X2
 
