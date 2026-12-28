@@ -16,7 +16,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.1 — API foundation | Finished |
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
-| 5.4 — Backtesting API | Implemented and checked on copies. Waits for the owner's review; the real database is still at migration `0002` |
+| 5.4 — Backtesting API | Finished |
 | 5.5 — Frontend foundation | Not started |
 | 5.6 — Fixtures and Match Analysis | Not started |
 | 5.7 — Predictions and Dashboard | Not started |
@@ -47,7 +47,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.2: `/fixtures`, `/matches/{id}`, `/teams/{id}/form` and `/data-quality`. The owner merged it into `main` through pull request #4
 - [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup. The owner merged it into `main` through pull request #5
 - [x] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). The owner merged it into `main` through pull request #6
-- [ ] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Steps 5.4.1 to 5.4.6 are done. Step 5.4.7, the migration of the real database, needs a separate approval
+- [x] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Tried first on copies, then applied to the real database after a verified backup. The code is in `main` through pull request #8
 
 ### Phase 4
 
@@ -109,7 +109,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.4 to 5.8
+- [ ] Phase 5, steps 5.5 to 5.8
 - [ ] Before steps 5.6 and 5.7: issues 39, 40 and 41, found in the review of step 5.3
 - [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
@@ -235,6 +235,7 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | Owner: migration `0003` of step 5.4 also adds a unique constraint to `evaluation_results` | Only the code prevents duplicates today; the database would accept them. There are none |
 | 2026-12-28 | Owner: a backtest can use the three models in use, always with the reference. Earlier versions cannot be requested | Their results are already in `/models/performance`, and they would almost double the calculation |
 | 2026-12-28 | Owner: steps 5.4.1 to 5.4.6 in one cycle; the migration of the real database only after a separate approval | The code can be reviewed before any real data is touched |
+| 2026-12-28 | Owner: step 5.4 is finished. The real database is at migration `0003` | All acceptance criteria are met, on copies and on the real database |
 | 2026-12-28 | The process of a backtest is found alive by an advisory lock of PostgreSQL, not by its process ID | The lock disappears with the process. The system uses process IDs again |
 | 2026-12-28 | The process notices the end of the API through `multiprocessing`, not through its standard input | On Windows, a process that waits for its standard input stops forever while it loads NumPy |
 | 2026-12-28 | A backtest has its own fingerprint of the data, with team names instead of IDs | The one saved with predictions changes when the database is built again |
@@ -292,9 +293,9 @@ State of the repository and computer before Phase 1.
 | 46 | A report that the import refuses, for example with a date outside the season, takes no part in the comparison. The result stays verified; the refused report is listed under `issues` in `/data-quality` | Accepted: a refused report is not trusted, and it is not hidden | 5 |
 | 47 | If another provider gives a later hour, up to 12 hours, the result is not used until 3 hours after that hour. No warning says so | Accepted: it ends by itself in less than a day | 5 |
 | 48 | With `uvicorn --reload`, saving a Python file restarts the API and interrupts a running backtest | Accepted: it happens only during development, and the run is marked as `interrupted` | 5 |
-| 49 | If the API is killed and the database does not work at its next start, the interrupted run is shown as `running` until the next `POST` or the next start | Accepted: GET requests must not write | 5 |
+| 49 | A run whose calculation has ended can still be shown as `running`, when the database did not work at the moment when the end had to be saved. This happens in two cases: the API is killed and the database does not work at its next start, or PostgreSQL is stopped exactly when the calculation ends. In the second case the results are lost, although the API is still running | Accepted: GET requests must not write. The next `POST` or the next start of the API marks the run as `interrupted`, and a new run gives the same numbers. Both the official results and later runs are safe. Tried with a real PostgreSQL server that was stopped during a run | 5 |
 | 50 | If PostgreSQL restarts during a run, the lock is lost. A second run could start while the first one is still calculating | Accepted: the API stops the first process when it starts the second, and a run marked as `failed` cannot be changed | 5 |
-| 51 | The code of step 5.4 needs migration `0003`. Before it, the three new endpoints answer `500` and the start of the API logs a warning. All other endpoints work | Solved by step 5.4.7 | 5 |
+| 51 | The code of step 5.4 needs migration `0003`. Before it, the three new endpoints answer `500` and the start of the API logs a warning. All other endpoints work | **Resolved in step 5.4.7** for the real database. It still applies to any other database until `alembic upgrade head` | 5 |
 
 ## Open decisions for the owner
 
@@ -302,9 +303,22 @@ State of the repository and computer before Phase 1.
 
 ## Tests and results
 
+### Step 5.4.7, the real database, run on 2026-12-28
+
+| Check | Result |
+|---|---|
+| New backup, `football-before-step-5.4.7-20261228T124110Z.dump`, restored in a separate container | All 11 tables, sequences, indexes and columns identical. Two differences without effect, accepted by the owner: the order on disk of 6 rows, and the text of 5 `CHECK` constraints, which PostgreSQL rewrites when it reads them |
+| Real database just before the migration | Unchanged since the backup; no other connection |
+| `alembic upgrade 0003`, then `alembic check` | Applied; no other migration needed |
+| The 10 earlier tables after the migration | Identical, and not one row was written again. The export differs only by the new table, the new constraint and the migration number |
+| `evaluation_results` | The same 296 rows, before the migration, after it and after the run |
+| The three new endpoints on a real server | Expected answers: `200`, `202`, `404` and `422`. The `409` was tried only on copies, so that the real database gets a single run |
+| One run on `validation`, both leagues, 26 s | `completed`. All 66 results equal the official ones, with their intervals and verdicts. It is run 1 in `backtest_runs` |
+| PostgreSQL restarted during runs, on a separate server | A process that lost its lock could not change its run, already `failed`, nor the new one |
+
 ### Step 5.4, run on 2026-12-28
 
-Everything ran in a separate container, with invented data or with a copy of the real data. Migration `0003` was not applied to the real database, which was only read.
+Everything ran in a separate container, with invented data or with a copy of the real data. The real database was only read; migration `0003` was applied to it later, in step 5.4.7.
 
 | Check | Result |
 |---|---|
