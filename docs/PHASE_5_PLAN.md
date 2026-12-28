@@ -83,13 +83,13 @@ Shared components: `Layout`, `FreshnessBanner`, `LoadingState`, `ErrorState`, `E
 
 ## 4. Database
 
-**Migration `0003`** (step 5.4) makes two changes. First, it adds one table, `backtest_runs`: status, request, results, error type, and the creation, start and end times. It is needed because a run lasts longer than a request, and its state must survive a restart.
+**Migration `0003`** (step 5.4, applied to the real database on 2026-12-28) makes two changes. First, it adds one table, `backtest_runs`: status, request, results, error type, and the creation, start and end times. It is needed because a run lasts longer than a request, and its state must survive a restart.
 
-Second, it adds a **unique constraint to `evaluation_results`**, approved by the owner on 2026-12-28. Today only the code prevents duplicates; the database would accept them. There are none.
+Second, it adds a **unique constraint to `evaluation_results`**, approved by the owner on 2026-12-28. Before it, only the code prevented duplicates; the database would have accepted them. There were none.
 
 - One row for each model version, league, season, split and market.
 - The results over all matches have no league and season. PostgreSQL normally treats empty values as different, so the constraint must use `NULLS NOT DISTINCT`. Without it, exactly these rows would not be protected.
-- The saved results do not change. If there were duplicates, the migration would stop and delete nothing.
+- The saved results did not change. If a database had duplicates, the migration would stop and delete nothing.
 
 No other schema change. `external_id`, `source_payload` and `imported_at` stay in `matches`.
 
@@ -191,7 +191,7 @@ Written before the code of step 5.4, at the request of the owner.
 - The process has its own small set of connections and closes it at the end. One connection stays open for the whole run and holds an advisory lock of PostgreSQL. The results are read in one short transaction. No transaction is open during the calculation.
 - PostgreSQL releases the lock when the process ends in any way. So "the lock is free" means that nothing is being calculated. A process ID would not be a proof, because the system uses the numbers again.
 - The API stops the process when it stops itself, or after 10 minutes. If the API is killed, the process notices that its parent is gone and stops by itself.
-- An interrupted run becomes `failed` at once if the API is running, otherwise at the next start of the API or the next `POST`.
+- An interrupted run becomes `failed` at once if the API is running and the database answers, otherwise at the next start of the API or the next `POST` (issue 49 of `PROGRESS.md`).
 
 **3. `UNIQUE NULLS NOT DISTINCT`** exists since PostgreSQL 15. The project uses the image `postgres:17`; the real server is 17.12. An older server would refuse the migration with a syntax error, and change nothing. SQLAlchemy 2.1 and Alembic 1.20 know the option, and `alembic check` reports when it is missing.
 
@@ -243,10 +243,12 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 **5.4 — Backtesting API.** Migration `0003` with the new table and the unique constraint, the three endpoints, the separate process.
 - Accepted when: a run gives the same numbers as the command line; custom settings and 2026/27 are refused; the official results do not change; the database refuses a duplicate evaluation result, also for the results over all matches; the migration can be applied and reverted.
-- **State on 2026-12-28:** all criteria are met on copies of the data. The step is finished only after the review of the owner and the migration of the real database, which needs a separate approval:
-  1. Stop the API. Make a new backup, and restore it in a separate container to check it.
-  2. `alembic upgrade head`, then `alembic check`. Compare every table with its state before.
-  3. To go back, the earlier code also works with the new schema. `alembic downgrade 0002` removes the constraint and the table, so export `backtest_runs` first.
+- **Finished on 2026-12-28.** All criteria are met, on copies of the data and on the real database:
+  - The migration was applied after a new backup, restored and compared in a separate container. The earlier tables did not change, and `evaluation_results` has the same 296 rows.
+  - One run on `validation` gave the 66 official results, with their intervals and verdicts.
+  - The refusal of duplicates and the way back were tried only on copies.
+  - To go back, the earlier code also works with the new schema. `alembic downgrade 0002` removes the constraint and the table, so export `backtest_runs` first.
+  - Issues 48 to 50 of `PROGRESS.md` are accepted limits. The details of all checks are there too.
 
 **5.5 — Frontend foundation.** Routes, typed client, layout, shared states, freshness banner, test tools.
 - Accepted when: types match the backend; loading, error, empty and outdated states are tested; the layout works on a phone and on a desktop.
