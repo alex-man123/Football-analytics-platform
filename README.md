@@ -43,7 +43,7 @@ Browser ──> Vite + React (5173) ── /api ──> FastAPI (8000) ──> P
 ## Prerequisites
 
 - Python 3.12
-- Node.js 24 (the version used in development)
+- Node.js 24.15 or a newer 24 version (24.15.0 is used in development)
 - Docker Desktop, running
 
 ## Installation
@@ -135,10 +135,11 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-Frontend type check and production build:
+Frontend tests, then the type check and production build. The tests simulate the answers of the API, so nothing needs to be running:
 
 ```powershell
 cd frontend
+npm test
 npm run build
 ```
 

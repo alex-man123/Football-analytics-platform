@@ -17,10 +17,20 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
-| 5.5 — Frontend foundation | In progress: 5.5.1 implemented, waiting for the owner's review |
+| 5.5 — Frontend foundation | In progress, see the substeps below |
 | 5.6 — Fixtures and Match Analysis | Not started |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
+
+| Substep of 5.5 | Status |
+|---|---|
+| 5.5.1 — API contract and generated types | Accepted 2026-12-28 |
+| 5.5.2 — Test tools | In progress: implemented, waiting for the owner's review |
+| 5.5.3 — API client and request state | Not started |
+| 5.5.4 — Shared states and dates | Not started |
+| 5.5.5 — Routes and layout | Not started |
+| 5.5.6 — Freshness banner | Not started |
+| 5.5.7 — Final checks | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -48,6 +58,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup. The owner merged it into `main` through pull request #5
 - [x] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). The owner merged it into `main` through pull request #6
 - [x] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Tried first on copies, then applied to the real database after a verified backup. The code is in `main` through pull request #8
+- [x] 5.5.1: API contract exported to `frontend/openapi.json`, TypeScript types generated from it, and checks that find every difference. Commit `7b97f1d`
 
 ### Phase 4
 
@@ -300,12 +311,23 @@ State of the repository and computer before Phase 1.
 | 49 | A run whose calculation has ended can still be shown as `running`, when the database did not work at the moment when the end had to be saved. This happens in two cases: the API is killed and the database does not work at its next start, or PostgreSQL is stopped exactly when the calculation ends. In the second case the results are lost, although the API is still running | Accepted: GET requests must not write. The next `POST` or the next start of the API marks the run as `interrupted`, and a new run gives the same numbers. Both the official results and later runs are safe. Tried with a real PostgreSQL server that was stopped during a run | 5 |
 | 50 | If PostgreSQL restarts during a run, the lock is lost. A second run could start while the first one is still calculating | Accepted: the API stops the first process when it starts the second, and a run marked as `failed` cannot be changed | 5 |
 | 51 | The code of step 5.4 needs migration `0003`. Before it, the three new endpoints answer `500` and the start of the API logs a warning. All other endpoints work | **Resolved in step 5.4.7** for the real database. It still applies to any other database until `alembic upgrade head` | 5 |
+| 52 | The "System status" card trusts the form of the answer. If something other than this API answers with valid JSON, `{}` appears as "Running" and "Unavailable", and `null` empties the page. After a `500`, the text says that the backend is not reachable, although it answered. Found in step 5.5.2; the backend never sends the first two | Step 5.5.3, which writes the common client | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.2, test tools, run on 2026-12-28
+
+| Check | Result |
+|---|---|
+| `npm test` | 8 passed. The card is tested when the system works, when the database or the API does not, and when the state is not known |
+| Deliberate mistakes put into copies of the code | 11 of 11 found by the tests. The first run missed one, so a test for the answer `500` was added |
+| New installation in a copy, then `npm test` and `npm run build` | Passed |
+| Built JavaScript and CSS | Same names and sizes as before: the test tools do not reach the browser |
+| `tests/test_api_contract.py` | 10 passed. The backend did not change, so the other tests were not run again |
 
 ### Step 5.5.1, API contract, run on 2026-12-28
 

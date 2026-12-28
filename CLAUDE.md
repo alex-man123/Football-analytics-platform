@@ -43,7 +43,7 @@ Phases 0 to 4 are approved. Do not start Phase 6 until the owner approves it exp
 ## Stack
 
 - Backend: Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, Pandas, NumPy, SciPy, scikit-learn, Joblib, HTTPX
-- Tests: pytest, respx
+- Tests: pytest, respx; Vitest, Testing Library and jsdom for the frontend
 - Frontend: React, TypeScript, Vite, Tailwind CSS, Recharts
 - Database: PostgreSQL
 - AI (v1.1): Gemini primary, Groq fallback
@@ -80,7 +80,7 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - Evaluation (in `backend`): `.venv\Scripts\python -m app.evaluation compare validation`; `--save` only adds rows
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
-- Frontend (in `frontend`): `npm run dev`, `npm run build`
+- Frontend (in `frontend`): `npm run dev`, `npm test`, `npm run build`
 - After an API change: `.venv\Scripts\python -m app.api.contract` (in `backend`), then `npm run types:generate` (in `frontend`)
 
 ## Critical rules
