@@ -5,14 +5,14 @@ import { RouterProvider } from "react-router/dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { routes } from "./routes";
-import { simulateFetch } from "./test/fetch";
+import { inventedLeague, READ_AT_START, simulateBackend, simulateFetch } from "./test/fetch";
 
 let fetch: ReturnType<typeof simulateFetch>;
 
 beforeEach(() => {
   // jsdom does not scroll.
   vi.stubGlobal("scrollTo", vi.fn());
-  fetch = simulateFetch(async () => Response.json({ status: "ok", database: "ok" }));
+  fetch = simulateBackend();
   document.title = "";
 });
 
@@ -71,7 +71,7 @@ describe("an address opened directly", () => {
     const text = screen.getByRole("main").textContent;
     expect(text).toContain("This page is not ready yet.");
     expect(text).not.toMatch(/[0-9]/);
-    expect(requests()).toEqual(["/api/v1/health"]);
+    expect(requests()).toEqual(READ_AT_START);
   });
 
   test.each(MISSING)("%s is not found and reads nothing", async (address) => {
@@ -79,7 +79,7 @@ describe("an address opened directly", () => {
 
     expect(heading().textContent).toBe("Page not found");
     expect(document.title).toBe("Page not found — AI Sports Predictor");
-    expect(requests()).toEqual(["/api/v1/health"]);
+    expect(requests()).toEqual(READ_AT_START);
   });
 
   test("does not take the focus, like any other web page", async () => {
@@ -194,7 +194,7 @@ describe("the status of the system", () => {
       expect(footer.getByText("Connected")).toBeTruthy();
     }
 
-    expect(requests()).toEqual(["/api/v1/health"]);
+    expect(requests()).toEqual(READ_AT_START);
   });
 
   test("does not hide the page when it cannot be read", async () => {
@@ -206,6 +206,46 @@ describe("the status of the system", () => {
     expect((await footer.findByRole("alert")).textContent).toContain("not reachable");
     expect(footer.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(heading().textContent).toBe("Fixtures");
+  });
+});
+
+describe("the warning about old data", () => {
+  const old = inventedLeague("Old League", {
+    status: "outdated",
+    reasons: ["missing_results"],
+    missing_results: 3,
+  });
+
+  test("is on every page, outside its content, and is read once", async () => {
+    fetch = simulateBackend([old]);
+    const { router } = await open("/");
+    for (const [address] of [...PAGES, ["/nothing"], ["/"]]) {
+      await act(() => router.navigate(address));
+      const banner = screen.getByRole("region", { name: "Data freshness" });
+      expect(banner.textContent).toContain("3 results are overdue");
+      expect(screen.getByRole("main").contains(banner)).toBe(false);
+    }
+    await act(() => router.navigate(-1));
+
+    expect(requests()).toEqual(READ_AT_START);
+  });
+
+  test("does not block the menu, the page or the status when it cannot be read", async () => {
+    simulateFetch(async (_signal, url) =>
+      url === "/api/v1/health"
+        ? Response.json({ status: "ok", database: "ok" })
+        : new Response(null, { status: 500 }),
+    );
+    await open("/");
+    const banner = within(screen.getByRole("region", { name: "Data freshness" }));
+    expect(await banner.findByRole("alert")).toBeTruthy();
+    await click(menu().getByRole("link", { name: "Fixtures" }));
+
+    expect(heading().textContent).toBe("Fixtures");
+    expect(screen.getByText("This page is not ready yet.")).toBeTruthy();
+    expect(screen.getByText("Connected")).toBeTruthy();
+    // The error stays visible on the next page too.
+    expect(banner.getByRole("alert")).toBeTruthy();
   });
 });
 
@@ -234,6 +274,6 @@ test("a page that stops with an error keeps the menu, and the others still work"
   await click(menu().getByRole("link", { name: "Fixtures" }));
   expect(heading().textContent).toBe("Fixtures");
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(requests()).toEqual(["/api/v1/health"]);
+  expect(requests()).toEqual(READ_AT_START);
   consoleError.mockRestore();
 });

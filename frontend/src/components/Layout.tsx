@@ -1,6 +1,7 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 
+import { FreshnessBanner } from "./FreshnessBanner";
 import { SystemStatus } from "./SystemStatus";
 
 const MENU = [
@@ -54,6 +55,7 @@ export function Layout() {
           </nav>
         </div>
       </header>
+      <FreshnessBanner />
       <main id="content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <Outlet />
       </main>

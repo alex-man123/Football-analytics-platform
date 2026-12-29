@@ -29,7 +29,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.5.3 — API client and request state | Finished |
 | 5.5.4 — Shared states and dates | Finished |
 | 5.5.5 — Routes and layout | Finished |
-| 5.5.6 — Freshness banner | Not started |
+| 5.5.6 — Freshness banner | Finished |
 | 5.5.7 — Final checks | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
@@ -62,7 +62,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.2: Vitest, Testing Library and jsdom, and the first tests of the frontend, for the "System status" card. Commit `fe131aa`
 - [x] 5.5.3: `apiGet` and `useApi`, with types from the contract, a check of every answer and separate kinds of errors (issue 52). Commit `ce10b35`
 - [x] 5.5.4: time limit of 15 seconds, "Try again", shared loading, error and empty states, and dates in local time. Commit `f914ab9`
-- [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7
+- [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7. Commit `ea9fd18`
+- [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API
 
 ### Phase 4
 
@@ -269,6 +270,9 @@ State of the repository and computer before Phase 1.
 | 2026-12-29 | The router only chooses the page; data is read through `useApi` | One way to read data, with one set of rules for errors |
 | 2026-12-29 | The focus moves to the new heading only when the path changes, not when a filter in the address changes | A filter must not take the keyboard away from its own control |
 | 2026-12-29 | An impossible match ID is refused before any request. A test compares the limits with the contract | The API would only answer with an error |
+| 2026-12-29 | Owner: the freshness of the data is read once, when the application opens | No request and no "Checking" at each navigation. When everything is up to date the banner says nothing, because the page may stay open longer than that is true |
+| 2026-12-29 | The banner says "overdue", not "after 24 hours" | The limit is a setting of the backend, and the API does not send it |
+| 2026-12-29 | The latest result is shown with its day only, in UTC | The API does not say whether the hour of that match was confirmed |
 
 ## Known issues and risks
 
@@ -332,6 +336,20 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.6, freshness banner, run on 2026-12-29
+
+The browser used the real API with a copy of the real data, in a separate container.
+
+| Check | Result |
+|---|---|
+| `npm test` | 209 passed: the 188 earlier ones and 21 new, in three time zones |
+| Deliberate mistakes put into copies of the code, old and new | 61 of 61 found by the tests. The first run missed one, so a test was made stricter |
+| Banner compared with the API and with a separate SQL query | Same values: latest result 2026-09-20 in both leagues, 101 results missing in La Liga and 120 in the Premier League |
+| Real browser at 360, 768 and 1280 pixels, five addresses each | Banner on every page, no horizontal scrolling, nothing outside the window |
+| Requests during five navigations | None |
+| Database stopped, then the API stopped and "Try again" | The banner says what could not be checked and why; the menu and the pages work |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.5.5, routes and layout, run on 2026-12-29
 

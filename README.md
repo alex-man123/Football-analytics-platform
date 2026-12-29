@@ -20,6 +20,7 @@ Available now:
 - Elo model: 1X2
 - Backtesting on past seasons, with Log Loss, Brier Score and calibration
 - React application with a menu, page addresses and the status of the API and the database. The pages Dashboard, Fixtures, Predictions and Match Analysis exist, but have no content yet
+- A warning on every page when the data of a league is not up to date
 
 Planned features are listed in the [roadmap](#roadmap).
 
