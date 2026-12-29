@@ -12,10 +12,12 @@ from app.api.dependencies import get_now, get_read_session
 from app.main import app
 from app.models import Match, MatchStatus, ModelVersion, Prediction, ValidationStatus
 from app.predictions.__main__ import generate
+from app.predictions.base import PredictionModel
 from app.predictions.elo import EloModel
 from app.predictions.service import (
     PredictionInputs,
     create_models,
+    get_model_version,
     predict_upcoming,
     save_predictions,
 )
@@ -406,6 +408,210 @@ def test_prediction_from_after_the_kickoff_is_never_shown(
 
     assert answer["predictions"] == []
     assert answer["missing_reason"] == "not_generated_before_kickoff"
+
+
+# After the kick-off, also when the models change
+
+
+def make_models(version: str, *names: str) -> list[PredictionModel]:
+    """The models in use, as they could be after a change of version or number."""
+    models = [model for model in create_models() if not names or model.name in names]
+    for model in models:
+        model.version = version
+    return models
+
+
+@pytest.fixture
+def use(monkeypatch: pytest.MonkeyPatch) -> Callable[[list[PredictionModel]], None]:
+    """Change the models in use, only for the API."""
+
+    def change(models: list[PredictionModel]) -> None:
+        monkeypatch.setattr("app.services.predictions.create_models", lambda: models)
+
+    return change
+
+
+def save(session: Session, models: list[PredictionModel], moment: datetime) -> None:
+    for model in models:
+        found = predict_upcoming(session, model, "alpha", moment)
+        assert save_predictions(session, model, found, moment) == len(found)
+
+
+def versions(answer: dict) -> list[tuple[str, str]]:
+    return [(item["model"], item["version"]) for item in answer["predictions"]]
+
+
+NAMES = ["dixon-coles", "poisson", "elo"]
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        MatchStatus.SCHEDULED,
+        MatchStatus.FINISHED,
+        MatchStatus.POSTPONED,
+        MatchStatus.CANCELLED,
+    ],
+)
+def test_new_version_does_not_hide_earlier_predictions(
+    session: Session, read: Read, use: Callable, status: MatchStatus
+) -> None:
+    match = upcoming(session)[0]
+    before = read(f"/{match.id}", at=match.kickoff_at + HOUR)["predictions"]
+    match.status = status
+    if status is MatchStatus.FINISHED:
+        match.home_goals, match.away_goals = 0, 0
+        match.validation_status = ValidationStatus.VERIFIED
+    session.flush()
+    use(make_models("1.2.0"))
+
+    answer = read(f"/{match.id}", at=match.kickoff_at + HOUR)
+
+    assert answer["missing_reason"] is None
+    assert versions(answer) == [(name, "1.1.0") for name in NAMES]
+    assert {item["state"] for item in answer["predictions"]} == {"closed"}
+    for name in ("outcome", "expected_goals", "over_under", "exact_scores", "generated_at"):
+        assert [item[name] for item in answer["predictions"]] == [item[name] for item in before]
+
+
+def test_upcoming_match_needs_a_prediction_of_the_version_in_use(
+    session: Session, read: Read, use: Callable, now: datetime
+) -> None:
+    match = upcoming(session)[0]
+    models = make_models("1.2.0")
+    use(models)
+
+    answer = read(f"/{match.id}")
+    assert (answer["predictions"], answer["missing_reason"]) == ([], "not_generated")
+    assert read()["total"] == 0
+
+    save(session, models, now + timedelta(seconds=10))
+    answer = read(f"/{match.id}", at=now + timedelta(seconds=20))
+    assert versions(answer) == [(name, "1.2.0") for name in NAMES]
+    assert read(at=now + timedelta(seconds=20))["total"] == 10
+
+
+@pytest.mark.parametrize("in_use", ["1.1.0", "1.2.0"])
+def test_last_prediction_before_the_kickoff_counts_whatever_its_version(
+    session: Session, read: Read, use: Callable, now: datetime, in_use: str
+) -> None:
+    """Also when the project returns to the earlier version."""
+    match = upcoming(session)[0]
+    save(session, make_models("1.2.0"), now + timedelta(seconds=10))
+    use(make_models(in_use))
+
+    before = read(f"/{match.id}", at=match.kickoff_at - HOUR)
+    after = read(f"/{match.id}", at=match.kickoff_at + HOUR)
+
+    assert versions(before) == [(name, in_use) for name in NAMES]
+    # Once for each model, not once for each version.
+    assert versions(after) == [(name, "1.2.0") for name in NAMES]
+
+
+def test_with_the_same_data_cutoff_the_prediction_saved_last_counts(
+    session: Session, read: Read, now: datetime
+) -> None:
+    match = upcoming(session)[0]
+    save(session, make_models("1.2.0"), now)
+
+    answer = read(f"/{match.id}", at=match.kickoff_at + HOUR)
+
+    assert versions(answer) == [(name, "1.2.0") for name in NAMES]
+
+
+def test_retired_model_stays_visible_after_the_kickoff(
+    session: Session, read: Read, use: Callable
+) -> None:
+    match = upcoming(session)[0]
+    use(make_models("1.1.0", "poisson"))
+
+    assert versions(read(f"/{match.id}")) == [("poisson", "1.1.0")]
+    # First the model in use, then the others in a fixed order.
+    assert versions(read(f"/{match.id}", at=match.kickoff_at + HOUR)) == [
+        ("poisson", "1.1.0"),
+        ("dixon-coles", "1.1.0"),
+        ("elo", "1.1.0"),
+    ]
+
+
+@pytest.mark.parametrize("version", ["1.1.0", "1.2.0"])
+def test_prediction_made_after_the_kickoff_never_replaces_an_earlier_one(
+    session: Session, read: Read, version: str
+) -> None:
+    """Not even when it claims to use only older data."""
+    match = upcoming(session)[0]
+    made_before = read(f"/{match.id}")["predictions"]
+    earlier = session.scalars(
+        select(Prediction)
+        .join(ModelVersion)
+        .where(Prediction.match_id == match.id, ModelVersion.name == "elo")
+    ).one()
+    late = {column.key: getattr(earlier, column.key) for column in Prediction.__table__.columns}
+    del late["id"]
+    late["model_version_id"] = get_model_version(session, make_models(version, "elo")[0]).id
+    late["data_cutoff_at"] = match.kickoff_at - timedelta(seconds=1)
+    late["generated_at"] = match.kickoff_at
+    session.add(Prediction(**late))
+    session.flush()
+
+    after = read(f"/{match.id}", at=match.kickoff_at + HOUR)["predictions"]
+
+    def origin(items: list[dict]) -> list[tuple[str, str]]:
+        return [(item["version"], item["generated_at"]) for item in items]
+
+    assert origin(after) == origin(made_before)
+
+
+# The confidence at the moment of the prediction
+
+
+@pytest.mark.parametrize("saved", ["normal", "reduced"])
+@pytest.mark.parametrize(
+    "status", [MatchStatus.SCHEDULED, MatchStatus.POSTPONED, MatchStatus.CANCELLED]
+)
+def test_confidence_of_the_prediction_stays_visible(
+    session: Session, read: Read, saved: str, status: MatchStatus
+) -> None:
+    match = upcoming(session)[0]
+    for row in session.scalars(select(Prediction).where(Prediction.match_id == match.id)):
+        row.diagnostics = {**row.diagnostics, "confidence": saved}
+    session.flush()
+
+    def confidence(at: datetime) -> set[tuple[str, str, str]]:
+        return {
+            (item["state"], item["confidence"], item["confidence_when_generated"])
+            for item in read(f"/{match.id}", at=at)["predictions"]
+        }
+
+    assert confidence(match.kickoff_at - HOUR) == {("current", saved, saved)}
+    match.status = status
+    session.flush()
+    # The present is never normal after the match has started.
+    assert confidence(match.kickoff_at + HOUR) == {("closed", "reduced", saved)}
+
+
+def test_superseded_prediction_shows_both_kinds_of_confidence(session: Session, read: Read) -> None:
+    newest_result(session).home_goals += 1
+    session.flush()
+
+    for item in read(f"/{upcoming(session)[0].id}")["predictions"]:
+        assert judge(item) == ("superseded", ["results_changed"], "reduced")
+        assert item["confidence_when_generated"] == "normal"
+
+
+def test_list_of_predictions_keeps_its_fields(read: Read) -> None:
+    assert set(read()["items"][0]["prediction"]) == {
+        "model",
+        "version",
+        "generated_at",
+        "data_cutoff_at",
+        "state",
+        "state_reasons",
+        "confidence",
+        "outcome",
+        "expected_goals",
+        "most_likely_score",
+    }
 
 
 def test_all_reasons_are_given_together() -> None:

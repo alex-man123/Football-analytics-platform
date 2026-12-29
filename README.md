@@ -273,9 +273,11 @@ The API never calculates a prediction. It shows the saved one and, for each requ
 | `current` | Based on everything that is known now |
 | `outdated` | Results are missing or in conflict, so nothing better can be made yet |
 | `superseded` | Results were added or corrected since. Run `generate` again |
-| `closed` | The match has started, or was postponed or cancelled. The last prediction before the kick-off is shown |
+| `closed` | The match has started, or was postponed or cancelled. The last prediction of each model before the kick-off is shown, also from an earlier version of the model |
 
 `state_reasons` gives every reason. Only a `current` prediction can have normal confidence. Here a result is missing from the kick-off on, without the 24 hours that a league gets.
+
+`confidence` describes the present, so it is always `reduced` for a `closed` prediction. `confidence_when_generated`, in `/predictions/{match_id}`, is the confidence saved with the prediction and never changes.
 
 A verdict in `/models/performance` is `better`, `worse` or `not_clear`. It is `not_clear` when the 95% interval of the difference contains zero. Judge the models only by the `holdout`: the `validation` season was used to choose their settings, so its verdicts can be too optimistic.
 

@@ -18,7 +18,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
 | 5.5 — Frontend foundation | Finished |
-| 5.6 — Fixtures and Match Analysis | Not started |
+| 5.6 — Fixtures and Match Analysis | In progress, see the substeps below |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
 
@@ -31,6 +31,15 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.5.5 — Routes and layout | Finished |
 | 5.5.6 — Freshness banner | Finished |
 | 5.5.7 — Final checks | Finished |
+
+| Substep of 5.6 | Status |
+|---|---|
+| 5.6.1 — Predictions of matches that have started (issues 39 and 40) | Finished |
+| 5.6.2 — Fixtures page | Not started |
+| 5.6.3 — Match Analysis: match and team form | Not started |
+| 5.6.4 — Match Analysis: the three models and their verdicts | Not started |
+| 5.6.5 — Match Analysis: exact scores | Not started |
+| 5.6.6 — Final checks | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -65,6 +74,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7. Commit `ea9fd18`
 - [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API. Commit `9c2bd1b`
 - [x] 5.5.7: final checks of the whole step 5.5. All acceptance criteria are met, and no code had to change
+- [x] 5.6.1: after the kick-off, the API shows the last prediction of each model whatever its version, and the confidence that was saved with it (issues 39 and 40)
 
 ### Phase 4
 
@@ -127,7 +137,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
 - [ ] Phase 5, steps 5.6 to 5.8
-- [ ] Before steps 5.6 and 5.7: issues 39, 40 and 41, found in the review of step 5.3
+- [ ] Before step 5.7: issue 41, found in the review of step 5.3
 - [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
@@ -274,6 +284,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-29 | Owner: the freshness of the data is read once, when the application opens | No request and no "Checking" at each navigation. When everything is up to date the banner says nothing, because the page may stay open longer than that is true |
 | 2026-12-29 | The banner says "overdue", not "after 24 hours" | The limit is a setting of the backend, and the API does not send it |
 | 2026-12-29 | The latest result is shown with its day only, in UTC | The API does not say whether the hour of that match was confirmed |
+| 2026-12-29 | Owner: step 5.6 has the substeps 5.6.1 to 5.6.6. Each one is checked and reported before the next one starts | Small steps that can be verified |
+| 2026-12-29 | Owner: an upcoming match shows only predictions of the versions in use. Any other match shows the last prediction of each model before the kick-off, also of an earlier version or a retired model | What was predicted before a match does not change when the models do |
+| 2026-12-29 | Owner: a new field, `confidence_when_generated`, only in `/predictions/{match_id}`. The meaning of `confidence` does not change | A closed prediction with normal confidence could look reliable, although newer results had already replaced it |
+| 2026-12-29 | A prediction counts as made before the match only if it was generated before the kick-off. Its data cutoff alone is not enough | Otherwise a prediction made later with old data could look like an earlier one |
 
 ## Known issues and risks
 
@@ -317,8 +331,8 @@ State of the repository and computer before Phase 1.
 | 36 | Every change in the results adds up to 1,260 predictions, about 3.7 MB | Accepted: the history is needed, and one import per round adds little | 5 |
 | 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. The interface should show the size of the difference too | 5 |
 | 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Resolved in step 5.3**, in two corrections. The first one depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
-| 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | Backlog: before step 5.6, and before any new model version | 5 |
-| 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | Backlog: before step 5.6 | 5 |
+| 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | **Resolved in step 5.6.1:** once a match is no longer upcoming, the last prediction of each model before the kick-off is shown, whatever its version | 5 |
+| 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | **Resolved in step 5.6.1:** the new field `confidence_when_generated` shows the saved value. `confidence` still describes the present | 5 |
 | 41 | The list of predictions does not say why a `current` prediction has low confidence. The reason, a team with few recent matches, is only in the answer for one match | Backlog: before step 5.7 | 5 |
 | 42 | Without new results, a prediction stays `current` and `generate` does not renew it, although old matches lose weight. The same calculation differs by up to 1.7 percentage points after 30 days and 3.7 after 90. Elo does not change | Backlog. It matters mostly during the summer break | 5 |
 | 43 | When matches without a result are postponed, a prediction becomes `current`, but its saved text still says "not up to date" until the next `generate` | Backlog | 5 |
@@ -337,6 +351,22 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.6.1, predictions of matches that have started, run on 2026-12-29
+
+The tests ran in a separate container. The comparison used a copy of the real data.
+
+| Check | Result |
+|---|---|
+| `pytest` | 833 passed: the 814 earlier ones and 19 new; 1 deprecation warning (issue 15) |
+| The same tests on the code before the change | 15 of the new ones fail. The other four protect rules that were already right |
+| Deliberate mistakes put into copies of the code | 20 of 20 found by the tests |
+| 263 answers of the earlier and the new API compared | Identical, except for the new field. The lists of predictions did not change at all |
+| Contract | Exported again, with new types. The earlier contract accepts all 263 new answers |
+| `npm test`, `npm run build` | 209 passed; passed. The frontend code did not change, except for the generated types |
+| `alembic check` | Passed; no migration needed |
+
+A frontend with the new contract refuses the match predictions of a backend from before this step, because the new field is missing. Both are always updated together.
 
 ### Step 5.5.7, final checks of step 5.5, run on 2026-12-29
 

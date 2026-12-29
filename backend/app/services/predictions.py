@@ -9,7 +9,7 @@ from datetime import datetime
 from functools import cache
 from typing import Any
 
-from sqlalchemy import Select, func, select, tuple_
+from sqlalchemy import ColumnElement, Select, func, select, tuple_
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
@@ -46,7 +46,7 @@ def list_predictions(
     session: Session, query: PredictionQuery, now: datetime
 ) -> Page[UpcomingPrediction]:
     """The newest prediction of one model for each match that has not started."""
-    newest = aliased(Prediction, newest_predictions(query.model).subquery())
+    newest = aliased(Prediction, newest_predictions(is_in_use(query.model)).subquery())
     matches = (
         select_matches()
         .add_columns(newest, ModelVersion)
@@ -85,14 +85,18 @@ def read_match_predictions(session: Session, match_id: int, now: datetime) -> Ma
     if row is None:
         raise NotFoundError("match_not_found", f"There is no match with the ID {match_id}")
     status = find_state(row[0], now)
-    newest = aliased(
-        Prediction, newest_predictions().where(Prediction.match_id == match_id).subquery()
-    )
+    wanted = [Prediction.match_id == match_id]
+    if status == "upcoming":
+        wanted.append(is_in_use())
+    # Otherwise any version: what was predicted before the match does not change when the
+    # models do.
+    newest = aliased(Prediction, newest_predictions(*wanted).subquery())
     found = session.execute(
         select(newest, ModelVersion).join(ModelVersion, newest.model_version_id == ModelVersion.id)
     ).all()
-    order = [model.name for model in create_models()]
-    found = sorted(found, key=lambda item: order.index(item[1].name))
+    # Models that are no longer in use come last.
+    order = {model.name: place for place, model in enumerate(create_models())}
+    found = sorted(found, key=lambda item: (order.get(item[1].name, len(order)), item[1].name))
     present = make_present_reader(session, now)
     missing_reason = None
     if not found:
@@ -107,25 +111,35 @@ def read_match_predictions(session: Session, match_id: int, now: datetime) -> Ma
     )
 
 
-def newest_predictions(model_name: str | None = None) -> Select[tuple[Prediction]]:
-    """The last prediction before the kick-off, for each match and model in use."""
+def is_in_use(model_name: str | None = None) -> ColumnElement[bool]:
+    """Condition for the model versions in use, or only for the one with this name."""
     versions = [
         (model.name, model.version)
         for model in create_models()
         if model_name in (None, model.name)
     ]
+    return tuple_(ModelVersion.name, ModelVersion.version).in_(versions)
+
+
+def newest_predictions(*conditions: ColumnElement[bool]) -> Select[tuple[Prediction]]:
+    """The last prediction made before the kick-off, for each match and model."""
     return (
         select(Prediction)
         .join(ModelVersion, Prediction.model_version_id == ModelVersion.id)
         .join(Match, Prediction.match_id == Match.id)
         .where(
-            tuple_(ModelVersion.name, ModelVersion.version).in_(versions),
-            # A match can be moved to an earlier time after it was predicted.
-            Prediction.data_cutoff_at < Match.kickoff_at,
+            # A match can be moved to an earlier time after it was predicted. The data cutoff
+            # is never later than the generation, so it does not need its own condition.
+            Prediction.generated_at < Match.kickoff_at,
+            *conditions,
         )
-        .ext(distinct_on(Prediction.match_id, Prediction.model_version_id))
+        .ext(distinct_on(Prediction.match_id, ModelVersion.name))
         .order_by(
-            Prediction.match_id, Prediction.model_version_id, Prediction.data_cutoff_at.desc()
+            Prediction.match_id,
+            ModelVersion.name,
+            Prediction.data_cutoff_at.desc(),
+            # Two versions can have the same cutoff. Then the one saved last counts.
+            Prediction.id.desc(),
         )
     )
 
@@ -213,6 +227,7 @@ def describe(
         over_under=markets.over_under if markets else None,
         both_teams_to_score=markets.both_teams_to_score if markets else None,
         exact_scores=markets.exact_scores if markets else None,
+        confidence_when_generated=prediction.diagnostics["confidence"],
         inputs=prediction.diagnostics["inputs"],
         warnings=prediction.warnings,
         diagnostics={

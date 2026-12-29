@@ -775,7 +775,7 @@
           "predictions"
         ],
         "summary": "Read Match Predictions",
-        "description": "All markets of one match, from every model in use.",
+        "description": "All markets of one match, from every model in use.\n\nWhen the match is no longer upcoming: the last predictions made before the kick-off,\nalso from earlier model versions.",
         "operationId": "read_match_predictions_api_v1_predictions__match_id__get",
         "parameters": [
           {
@@ -2741,6 +2741,14 @@
             ],
             "title": "Exact Scores"
           },
+          "confidence_when_generated": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "reduced"
+            ],
+            "title": "Confidence When Generated"
+          },
           "inputs": {
             "$ref": "#/components/schemas/PredictionInputs"
           },
@@ -2772,6 +2780,7 @@
           "over_under",
           "both_teams_to_score",
           "exact_scores",
+          "confidence_when_generated",
           "inputs",
           "warnings",
           "diagnostics"
