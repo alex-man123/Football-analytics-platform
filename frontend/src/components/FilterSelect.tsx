@@ -6,6 +6,8 @@ export interface FilterProps {
   /** Null when the filter is not used. */
   value: string | null;
   onChange: (value: string | null) => void;
+  /** True when the page already shows an error that covers the missing choices too. */
+  isExplained: boolean;
 }
 
 interface Props<T> extends FilterProps {
@@ -17,10 +19,12 @@ interface Props<T> extends FilterProps {
 }
 
 /** A filter whose choices come from the API. */
-export function FilterSelect<T>({ label, allText, value, onChange, state, options }: Props<T>) {
+export function FilterSelect<T>(props: Props<T>) {
+  const { label, allText, value, onChange, isExplained, state, options } = props;
   const id = useId();
   const select = useRef<HTMLSelectElement>(null);
   const known = state.kind === "loaded" ? options(state.data) : [];
+  const showsProblem = state.kind === "failed" && !isExplained;
   const isListed = value === null || known.some((option) => option.value === value);
 
   return (
@@ -31,7 +35,7 @@ export function FilterSelect<T>({ label, allText, value, onChange, state, option
         ref={select}
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value || null)}
-        aria-describedby={state.kind === "failed" ? `${id}-problem` : undefined}
+        aria-describedby={showsProblem ? `${id}-problem` : undefined}
         className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2"
       >
         <option value="">{allText}</option>
@@ -41,7 +45,7 @@ export function FilterSelect<T>({ label, allText, value, onChange, state, option
           <option key={option.value} value={option.value}>{option.text}</option>
         ))}
       </select>
-      {state.kind === "failed" && (
+      {showsProblem && (
         <p className="mt-1 text-sm text-red-700">
           <span id={`${id}-problem`}>The choices could not be loaded.</span>{" "}
           <button

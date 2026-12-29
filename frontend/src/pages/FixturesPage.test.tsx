@@ -391,6 +391,59 @@ describe("while waiting and after a failure", () => {
     expect(urls[0]).toBe(urls[1]);
   });
 
+  test("with the backend stopped, the page shows one error, and not one for each filter", async () => {
+    simulateProblem("/", refuse);
+    await open("/fixtures?league=first-league&season=2030");
+
+    const page = within(screen.getByRole("main"));
+    expect(page.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+    expect(page.queryByText("The choices could not be loaded.")).toBeNull();
+    // The filters still say what is applied, and do not refer to a text that is not there.
+    expect([shown("League"), shown("Season")]).toEqual(["first-league", "2030"]);
+    expect(filter("League").hasAttribute("aria-describedby")).toBe(false);
+    expect(filter("Season").hasAttribute("aria-describedby")).toBe(false);
+    // The banner and the status keep their own.
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
+  });
+
+  test("Try again at the matches also repairs the seasons, and the banner the leagues", async () => {
+    const { mock, repair } = simulateProblem("/", refuse);
+    await open("/fixtures");
+    repair();
+    mock.mockClear();
+    fireEvent.click(matches().getByRole("button", { name: "Try again" }));
+    await settled();
+
+    expect(mock.mock.calls.map(([url]) => url).toSorted()).toEqual([
+      "/api/v1/fixtures?limit=20&offset=0",
+      "/api/v1/seasons",
+    ]);
+    expect(rows()).toHaveLength(20);
+    await choose("Season", "2030/31");
+    // Only the leagues are still missing, so now their filter says it.
+    const page = within(screen.getByRole("main"));
+    expect(page.getAllByText("The choices could not be loaded.")).toHaveLength(1);
+    expect(filter("League").hasAttribute("aria-describedby")).toBe(true);
+
+    const banner = within(screen.getByRole("region", { name: "Data freshness" }));
+    fireEvent.click(banner.getByRole("button", { name: "Try again" }));
+    await settled();
+    expect(page.queryByText("The choices could not be loaded.")).toBeNull();
+    await choose("League", "Second League");
+    expect(summary()).toBe("Matches 1 to 5 of 5");
+  });
+
+  test("Try again at the matches does not read again the seasons that are already known", async () => {
+    const { mock, repair } = simulateProblem("/api/v1/fixtures", refuse);
+    await open("/fixtures");
+    repair();
+    mock.mockClear();
+    fireEvent.click(matches().getByRole("button", { name: "Try again" }));
+    await settled();
+
+    expect(mock.mock.calls.map(([url]) => url)).toEqual(["/api/v1/fixtures?limit=20&offset=0"]);
+  });
+
   test.each([
     ["Season", "/api/v1/seasons", "2030", "2030/31"],
     ["League", "/api/v1/leagues", "second-league", "Second League"],

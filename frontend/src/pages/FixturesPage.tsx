@@ -31,6 +31,20 @@ export function FixturesPage() {
     query: { league, season, limit: PAGE_SIZE, offset },
   });
 
+  const seasons = useApi("/api/v1/seasons", {});
+  // One problem, one message. The error of the matches covers the filters too, and its
+  // "Try again" also repairs the seasons. The leagues are repaired from the banner.
+  const isExplained = state.kind === "failed";
+  const matches: typeof state = isExplained
+    ? {
+        ...state,
+        retry: () => {
+          state.retry();
+          if (seasons.kind === "failed") seasons.retry();
+        },
+      }
+    : state;
+
   function filter(name: "league" | "season", value: string | null) {
     const changed = new URLSearchParams(address);
     if (value === null) changed.delete(name);
@@ -45,10 +59,16 @@ export function FixturesPage() {
     <Page title="Fixtures">
       <p className="text-slate-600">Matches that have not started yet. Times are in your time zone.</p>
       <div className="mt-4 grid gap-4 sm:max-w-lg sm:grid-cols-2">
-        <LeagueFilter value={league} onChange={(value) => filter("league", value)} />
+        <LeagueFilter
+          value={league}
+          onChange={(value) => filter("league", value)}
+          isExplained={isExplained}
+        />
         <SeasonFilter
           value={season === null ? null : String(season)}
           onChange={(value) => filter("season", value)}
+          isExplained={isExplained}
+          state={seasons}
         />
       </div>
       <section
@@ -57,7 +77,7 @@ export function FixturesPage() {
         aria-label="Matches"
         className={`mt-6 ${state.kind === "loading" ? ROOM_FOR_THE_LIST : ""}`}
       >
-        <RequestContent state={state} loadingText="Loading the matches…">
+        <RequestContent state={matches} loadingText="Loading the matches…">
           {({ items, total }) => {
             if (total === 0) {
               if (league === null && season === null) {
