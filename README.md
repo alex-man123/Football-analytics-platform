@@ -19,7 +19,7 @@ Available now:
 - Poisson and Dixon-Coles models: 1X2, Over/Under, both teams to score and exact scores
 - Elo model: 1X2
 - Backtesting on past seasons, with Log Loss, Brier Score and calibration
-- React page showing the status of the API and the database
+- React application with a menu, page addresses and the status of the API and the database. The pages Dashboard, Fixtures, Predictions and Match Analysis exist, but have no content yet
 
 Planned features are listed in the [roadmap](#roadmap).
 
@@ -122,7 +122,7 @@ cd frontend
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The page should show **API: Running** and **Database: Connected**.
+Open <http://127.0.0.1:5173>. At the bottom of every page, **System status** should show **API: Running** and **Database: Connected**.
 
 To stop the database and keep its data, run `docker compose stop`.
 

@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Current phase
 
@@ -27,8 +27,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.5.1 — API contract and generated types | Finished |
 | 5.5.2 — Test tools | Finished |
 | 5.5.3 — API client and request state | Finished |
-| 5.5.4 — Shared states and dates | In progress: implemented, waiting for the owner's review |
-| 5.5.5 — Routes and layout | Not started |
+| 5.5.4 — Shared states and dates | Finished |
+| 5.5.5 — Routes and layout | Finished |
 | 5.5.6 — Freshness banner | Not started |
 | 5.5.7 — Final checks | Not started |
 
@@ -61,6 +61,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.1: API contract exported to `frontend/openapi.json`, TypeScript types generated from it, and checks that find every difference. Commit `7b97f1d`
 - [x] 5.5.2: Vitest, Testing Library and jsdom, and the first tests of the frontend, for the "System status" card. Commit `fe131aa`
 - [x] 5.5.3: `apiGet` and `useApi`, with types from the contract, a check of every answer and separate kinds of errors (issue 52). Commit `ce10b35`
+- [x] 5.5.4: time limit of 15 seconds, "Try again", shared loading, error and empty states, and dates in local time. Commit `f914ab9`
+- [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7
 
 ### Phase 4
 
@@ -263,6 +265,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | Owner: a request of the interface ends after 15 seconds, and a failed one can be repeated with "Try again" | No request may wait forever. The backend itself gives up on a stopped database after 3 seconds, so its clearer error arrives first |
 | 2026-12-28 | "Try again" appears after every kind of failure, also after `404` and `422` | One rule for all pages. Repeating a read request changes nothing |
 | 2026-12-28 | A day without a confirmed hour is shown in UTC, all other moments in local time | In America, 00:00 UTC is still the day before |
+| 2026-12-29 | Owner: `createBrowserRouter` instead of `BrowserRouter` | A page that stops with an error keeps the menu, and "Back" returns to the same place. It costs 18 KB more, compressed |
+| 2026-12-29 | The router only chooses the page; data is read through `useApi` | One way to read data, with one set of rules for errors |
+| 2026-12-29 | The focus moves to the new heading only when the path changes, not when a filter in the address changes | A filter must not take the keyboard away from its own control |
+| 2026-12-29 | An impossible match ID is refused before any request. A test compares the limits with the contract | The API would only answer with an error |
 
 ## Known issues and risks
 
@@ -326,6 +332,19 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.5, routes and layout, run on 2026-12-29
+
+| Check | Result |
+|---|---|
+| `npm test` | 188 passed: the 133 earlier ones and 55 new |
+| Deliberate mistakes put into copies of the code | 34 of 34 found by the tests. The first run missed two, so two tests were made stricter or added |
+| Real browser at 360, 768 and 1280 pixels, five addresses each | No horizontal scrolling, nothing outside the window, footer at the bottom |
+| Six addresses opened directly, then reloaded | The right page both times |
+| Back and forward, and the keyboard alone | Right page and title; "Back" returns to the earlier position; the menu and "Skip to content" work without a mouse |
+| Requests during five navigations | None. The status is read once, when the application opens |
+| Real API with a separate database, then the database stopped, then the API stopped | Correct status each time, and the page stays visible |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.5.4, shared states and dates, run on 2026-12-28
 
