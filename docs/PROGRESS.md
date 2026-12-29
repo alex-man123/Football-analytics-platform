@@ -36,7 +36,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 |---|---|
 | 5.6.1 — Predictions of matches that have started (issues 39 and 40) | Finished |
 | 5.6.2 — Fixtures page | Finished |
-| 5.6.3 — Match Analysis: match and team form | Not started |
+| 5.6.3 — Match Analysis: match and team form | Finished |
 | 5.6.4 — Match Analysis: the three models and their verdicts | Not started |
 | 5.6.5 — Match Analysis: exact scores | Not started |
 | 5.6.6 — Final checks | Not started |
@@ -75,7 +75,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API. Commit `9c2bd1b`
 - [x] 5.5.7: final checks of the whole step 5.5. All acceptance criteria are met, and no code had to change
 - [x] 5.6.1: after the kick-off, the API shows the last prediction of each model whatever its version, and the confidence that was saved with it (issues 39 and 40). Commit `cd833fb`
-- [x] 5.6.2: Fixtures page, with the upcoming matches, filters for the league and the season kept in the address, pages of 20 matches and a link to each match
+- [x] 5.6.2: Fixtures page, with the upcoming matches, filters for the league and the season kept in the address, pages of 20 matches and a link to each match. Commit `1d064bd`. Then one error message instead of three on this page when the backend is stopped. Commit `b75bdb5`
+- [x] 5.6.3: Match Analysis with the match, its state and score, the reports of the providers with their conflicts, and the form of both teams
 
 ### Phase 4
 
@@ -293,6 +294,11 @@ State of the repository and computer before Phase 1.
 | 2026-12-29 | The filters and the page number live only in the address. A filter change is a new step for "Back" and returns to page 1 | Reload, "Back", "Forward" and a shared address cannot disagree with what the page shows |
 | 2026-12-29 | An unknown league in the address stays visible in the filter, with the error of the API. A season or a page that cannot exist is not applied | The filters always say what is applied |
 | 2026-12-29 | While the matches are loading, the page keeps the height of a full list | Otherwise "Back" from a match returned near the top of the list |
+| 2026-12-29 | One problem, one message: when the list of matches fails, the filters say nothing, and "Try again" of the list also reads the seasons again | Three messages about one stopped backend looked like three problems |
+| 2026-12-29 | Owner: a match without a result is "Awaiting result — no result has been reported yet". The page never says "Live", and does not say that the match has started | The API has no state for a match in progress |
+| 2026-12-29 | Owner: the form is the current one for upcoming and postponed matches, and the one before the kick-off for finished, cancelled and awaiting matches. The page says which one it shows | No later result may appear in the form of a past match. But the history is counted for one year before the chosen moment: before its last scheduled match, each of the 40 teams would look new, while today only 6 do |
+| 2026-12-29 | A difference is a conflict only when the backend says so. The page shows every reported value, the value it uses and the rule, and calls no provider the right one | The import decides what is in conflict, and only from the reports |
+| 2026-12-29 | Two forms that fail give one message, and one "Try again" repairs both. An unknown match has a link to the Fixtures instead of "Try again" | One problem, one message. Reading an unknown match again would not help |
 
 ## Known issues and risks
 
@@ -357,6 +363,25 @@ State of the repository and computer before Phase 1.
 
 ## Tests and results
 
+### Step 5.6.3, Match Analysis: match and team form, run on 2026-12-29
+
+The browser used the real API with a copy of the real data, in a separate container. The real data has no conflicts, no postponed and no cancelled matches. For these states, invented reports of a second provider were added only to that container, and the real rules of the import settled them.
+
+| Check | Result |
+|---|---|
+| `npm test` | 304 passed, in the time zones of Bucharest, Los Angeles and Tokyo. 49 are new. Two earlier cases are gone: they expected this page to be empty. New tests check what it reads instead |
+| Deliberate mistakes put into copies of the code | 77 of 77 found by the tests. In the first round one was not found: the invented numbers of two columns were the same |
+| Real browser at 320, 360, 768 and 1280 pixels, 12 matches: all five states, three kinds of differences, unknown hour, no history, a match that does not exist | No horizontal scrolling, nothing outside the window or cut off, no message in the console |
+| "Back" from a match opened from the form, at the same four widths | Exactly the earlier position. The first version returned to the top or near it |
+| One form blocked, both blocked, then "Try again"; page opened with the database stopped | One message each time, and the rest of the page stays visible when only the form fails. "Try again" repairs everything |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+Known limits, which do not block the next step:
+
+- The page does not refresh by itself. A match that starts while the page is open keeps its earlier state until the page is loaded again.
+- When a disputed match has got a later date, nobody can say which results were known before it was played. Its form uses the date shown on the page.
+- The explanations of the differences are the texts of the API, and the providers appear with their codes.
+
 ### Step 5.6.2, Fixtures page, run on 2026-12-29
 
 The browser used the real API with a copy of the real data, in a separate container.
@@ -368,7 +393,8 @@ The browser used the real API with a copy of the real data, in a separate contai
 | Real browser at 320, 360, 768 and 1280 pixels: all matches, one league, a season without matches, a page that does not exist | No horizontal scrolling, nothing outside the window |
 | Filters, next page, reload, then three steps back and three forward | The same address, filters and matches each time: 420 matches in total, 210 in La Liga |
 | "Back" from a match at the end of the list, on a phone and on a desktop | Exactly the earlier position. The first version returned near the top |
-| Page opened with the database stopped | Every part says what is missing, each with its own "Try again". The filter still shows the league from the address |
+| Page opened with the database stopped | One message for the matches and the filters, whose "Try again" also reads the seasons again. The warning about old data and the system status keep their own. The filter still shows the league from the address. The first version, in commit `1d064bd`, showed one message for each part; corrected in commit `b75bdb5` |
+| After that correction | `npm test`: 257 passed, in three time zones. 9 of 9 new deliberate mistakes found |
 | `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.6.1, predictions of matches that have started, run on 2026-12-29

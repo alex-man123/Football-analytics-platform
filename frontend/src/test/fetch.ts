@@ -57,6 +57,57 @@ export function inventedFixture(id: number, fixture: Partial<Fixture> = {}): Fix
   };
 }
 
+type Match = Schemas["MatchDetail"];
+
+/** A match that does not exist, not played yet unless the test says otherwise. */
+export function inventedMatch(id: number, match: Partial<Match> = {}): Match {
+  return {
+    ...inventedFixture(id),
+    status: "upcoming",
+    score: null,
+    validation_status: "pending",
+    provider: "invented",
+    differences: [],
+    sources: [],
+    ...match,
+  };
+}
+
+type Form = Schemas["TeamFormAnswer"];
+
+export const NO_MATCHES: Schemas["FormSummary"] = {
+  matches: 0,
+  wins: 0,
+  draws: 0,
+  losses: 0,
+  average_points: null,
+  average_goals_for: null,
+  average_goals_against: null,
+  average_goal_difference: null,
+};
+
+/** A team without any known match, unless the test says otherwise. */
+export function inventedForm(team: Schemas["TeamName"], form: Partial<Form> = {}): Form {
+  return {
+    team,
+    before: "2030-09-01T12:00:00Z",
+    overall: NO_MATCHES,
+    home: NO_MATCHES,
+    away: NO_MATCHES,
+    recent_matches: [],
+    relevant_matches: 0,
+    cold_start: true,
+    missing_results: 0,
+    ...form,
+  };
+}
+
+/** An error in the usual form of the API. */
+export function answerError(status: number, code: string, message: string): Response {
+  const body: Schemas["ErrorResponse"] = { error: { code, message, details: [] } };
+  return Response.json(body, { status });
+}
+
 function inventedSeason(league: string, startYear: number): Schemas["SeasonItem"] {
   return {
     league,
@@ -87,6 +138,8 @@ export const READ_AT_START = ["/api/v1/health", "/api/v1/leagues"];
 export function simulateBackend(
   leagues = [inventedLeague("Invented League")],
   fixtures: Fixture[] = [],
+  matches: Match[] = [],
+  forms: Form[] = [],
 ) {
   const health: Schemas["HealthResponse"] = { status: "ok", database: "ok" };
   return simulateFetch(async (_signal, url) => {
@@ -101,6 +154,18 @@ export function simulateBackend(
       return Response.json(
         years.flatMap((year) => leagues.map((league) => inventedSeason(league.code, year))),
       );
+    }
+    const matchId = /^\/api\/v1\/matches\/(\d+)$/.exec(url)?.[1];
+    if (matchId) {
+      const match = matches.find(({ id }) => id === Number(matchId));
+      return match
+        ? Response.json(match)
+        : answerError(404, "match_not_found", `There is no match with the ID ${matchId}`);
+    }
+    const teamId = /^\/api\/v1\/teams\/(\d+)\/form$/.exec(pathname)?.[1];
+    if (teamId) {
+      const form = forms.find(({ team }) => team.id === Number(teamId));
+      return Response.json(form ?? inventedForm({ id: Number(teamId), name: `Team ${teamId}` }));
     }
     throw new Error(`No simulated answer for ${url}`);
   });

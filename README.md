@@ -19,8 +19,9 @@ Available now:
 - Poisson and Dixon-Coles models: 1X2, Over/Under, both teams to score and exact scores
 - Elo model: 1X2
 - Backtesting on past seasons, with Log Loss, Brier Score and calibration
-- React application with a menu, page addresses and the status of the API and the database. The pages Dashboard, Predictions and Match Analysis exist, but have no content yet
+- React application with a menu, page addresses and the status of the API and the database. The pages Dashboard and Predictions exist, but have no content yet
 - Fixtures page: upcoming matches, with filters for the league and the season and a link to each match. The filters stay in the address, so a view can be reloaded or shared
+- Match Analysis page: the match with its state and score, what each provider reported, conflicts between the reports, and the form of both teams. The predictions are not on this page yet
 - A warning on every page when the data of a league is not up to date
 
 Planned features are listed in the [roadmap](#roadmap).

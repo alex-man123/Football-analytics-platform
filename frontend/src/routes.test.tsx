@@ -42,7 +42,7 @@ const PAGES = [
   ["/matches/2147483647", "Match Analysis"],
 ] as const;
 
-const NOT_READY = PAGES.filter(([address]) => address !== "/fixtures");
+const NOT_READY = PAGES.filter(([address]) => address === "/" || address === "/predictions");
 
 const MISSING = [
   "/nothing",

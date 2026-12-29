@@ -15,3 +15,15 @@ export function leagueName(leagues: LeaguesState, code: string): string {
   const known = leagues.kind === "loaded" ? leagues.data : [];
   return known.find((league) => league.code === code)?.name ?? code;
 }
+
+type InCompetition = Pick<
+  ApiData<"/api/v1/fixtures">["items"][number],
+  "league" | "season" | "matchday"
+>;
+
+/** Such as "Premier League · 2026/27 · Matchday 5". */
+export function describeCompetition(leagues: LeaguesState, match: InCompetition): string {
+  const parts = [leagueName(leagues, match.league), match.season];
+  if (match.matchday !== null) parts.push(`Matchday ${match.matchday}`);
+  return parts.join(" · ");
+}
