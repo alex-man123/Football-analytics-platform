@@ -40,15 +40,68 @@ export function inventedLeague(
   };
 }
 
-/** The two addresses that the application reads once, when it opens. */
-export const READ_AT_START = ["/api/v1/leagues", "/api/v1/health"];
+type Fixture = Schemas["FixtureItem"];
 
-/** A backend that works. It answers only these two addresses. */
-export function simulateBackend(leagues = [inventedLeague("Invented League")]) {
+/** A match that does not exist, between two teams that do not exist. */
+export function inventedFixture(id: number, fixture: Partial<Fixture> = {}): Fixture {
+  return {
+    id,
+    league: "invented-league",
+    season: "2030/31",
+    matchday: 4,
+    kickoff_at: "2030-09-14T15:00:00Z",
+    kickoff_confirmed: true,
+    home_team: { id: 2 * id, name: `Home ${id}` },
+    away_team: { id: 2 * id + 1, name: `Away ${id}` },
+    ...fixture,
+  };
+}
+
+function inventedSeason(league: string, startYear: number): Schemas["SeasonItem"] {
+  return {
+    league,
+    label: `${startYear}/${(startYear + 1) % 100}`,
+    start_year: startYear,
+    start_date: `${startYear}-08-10`,
+    end_date: `${startYear + 1}-05-25`,
+    is_current: startYear === 2030,
+  };
+}
+
+/** Filters and pages like the real API. */
+function answerFixtures(fixtures: Fixture[], query: URLSearchParams): Schemas["Page_FixtureItem_"] {
+  const [league, season] = [query.get("league"), query.get("season")];
+  const found = fixtures.filter(
+    (match) =>
+      (league === null || match.league === league) &&
+      (season === null || match.season.startsWith(season)),
+  );
+  const [limit, offset] = [Number(query.get("limit")), Number(query.get("offset"))];
+  return { items: found.slice(offset, offset + limit), total: found.length, limit, offset };
+}
+
+/** The two addresses that the application reads once, when it opens. */
+export const READ_AT_START = ["/api/v1/health", "/api/v1/leagues"];
+
+/** A backend that works. It answers only these addresses. */
+export function simulateBackend(
+  leagues = [inventedLeague("Invented League")],
+  fixtures: Fixture[] = [],
+) {
   const health: Schemas["HealthResponse"] = { status: "ok", database: "ok" };
   return simulateFetch(async (_signal, url) => {
+    const { pathname, searchParams } = new URL(url, "http://localhost");
     if (url === "/api/v1/health") return Response.json(health);
     if (url === "/api/v1/leagues") return Response.json(leagues);
+    if (pathname === "/api/v1/fixtures") {
+      return Response.json(answerFixtures(fixtures, searchParams));
+    }
+    if (url === "/api/v1/seasons") {
+      const years = [2030, 2029];
+      return Response.json(
+        years.flatMap((year) => leagues.map((league) => inventedSeason(league.code, year))),
+      );
+    }
     throw new Error(`No simulated answer for ${url}`);
   });
 }

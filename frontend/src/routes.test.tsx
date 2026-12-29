@@ -27,6 +27,8 @@ async function open(address: string, shown: RouteObject[] = routes) {
 const heading = () => screen.getByRole("heading", { level: 1 });
 const menu = () => within(screen.getByRole("navigation", { name: "Main" }));
 const requests = () => fetch.mock.calls.map(([url]) => url);
+/** Without the requests of the pages. */
+const startRequests = () => requests().filter((url) => READ_AT_START.includes(url));
 
 async function click(link: HTMLElement) {
   await act(async () => void fireEvent.click(link));
@@ -39,6 +41,8 @@ const PAGES = [
   ["/matches/7", "Match Analysis"],
   ["/matches/2147483647", "Match Analysis"],
 ] as const;
+
+const NOT_READY = PAGES.filter(([address]) => address !== "/fixtures");
 
 const MISSING = [
   "/nothing",
@@ -65,7 +69,7 @@ describe("an address opened directly", () => {
     expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
-  test.each(PAGES)("%s is not ready, so it shows no number and reads nothing", async (address) => {
+  test.each(NOT_READY)("%s is not ready, so it shows no number and reads nothing", async (address) => {
     await open(address);
 
     const text = screen.getByRole("main").textContent;
@@ -194,7 +198,7 @@ describe("the status of the system", () => {
       expect(footer.getByText("Connected")).toBeTruthy();
     }
 
-    expect(requests()).toEqual(READ_AT_START);
+    expect(startRequests()).toEqual(READ_AT_START);
   });
 
   test("does not hide the page when it cannot be read", async () => {
@@ -227,7 +231,7 @@ describe("the warning about old data", () => {
     }
     await act(() => router.navigate(-1));
 
-    expect(requests()).toEqual(READ_AT_START);
+    expect(startRequests()).toEqual(READ_AT_START);
   });
 
   test("does not block the menu, the page or the status when it cannot be read", async () => {
@@ -239,9 +243,9 @@ describe("the warning about old data", () => {
     await open("/");
     const banner = within(screen.getByRole("region", { name: "Data freshness" }));
     expect(await banner.findByRole("alert")).toBeTruthy();
-    await click(menu().getByRole("link", { name: "Fixtures" }));
+    await click(menu().getByRole("link", { name: "Predictions" }));
 
-    expect(heading().textContent).toBe("Fixtures");
+    expect(heading().textContent).toBe("Predictions");
     expect(screen.getByText("This page is not ready yet.")).toBeTruthy();
     expect(screen.getByText("Connected")).toBeTruthy();
     // The error stays visible on the next page too.
@@ -274,6 +278,6 @@ test("a page that stops with an error keeps the menu, and the others still work"
   await click(menu().getByRole("link", { name: "Fixtures" }));
   expect(heading().textContent).toBe("Fixtures");
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(requests()).toEqual(READ_AT_START);
+  expect(startRequests()).toEqual(READ_AT_START);
   consoleError.mockRestore();
 });

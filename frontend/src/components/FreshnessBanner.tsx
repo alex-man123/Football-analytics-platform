@@ -1,6 +1,6 @@
 import type { ApiData } from "../api/client";
-import { useApi } from "../api/useApi";
 import { formatDay } from "../dates";
+import type { LeaguesState } from "../leagues";
 import { EmptyState } from "./EmptyState";
 import { RequestContent } from "./RequestContent";
 
@@ -49,8 +49,7 @@ function OutdatedLeagues({ leagues }: { leagues: League[] }) {
  * The backend decides; nothing is calculated here. When everything is up to date it says
  * nothing, because the application may stay open longer than that is true.
  */
-export function FreshnessBanner() {
-  const state = useApi("/api/v1/leagues", {});
+export function FreshnessBanner({ state }: { state: LeaguesState }) {
   const hasNothingToSay =
     state.kind === "loaded" &&
     state.data.length > 0 &&

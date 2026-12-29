@@ -2,10 +2,16 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import openapi from "../../openapi.json";
+import { useApi } from "../api/useApi";
 import { inventedLeague, noAnswerYet, simulateBackend, simulateFetch } from "../test/fetch";
 import { FreshnessBanner } from "./FreshnessBanner";
 
 type League = ReturnType<typeof inventedLeague>;
+
+/** The layout reads the leagues in the same way. */
+function Banner() {
+  return <FreshnessBanner state={useApi("/api/v1/leagues", {})} />;
+}
 
 function missing(count: number): Partial<League["freshness"]> {
   return { status: "outdated", reasons: ["missing_results"], missing_results: count };
@@ -14,7 +20,7 @@ function missing(count: number): Partial<League["freshness"]> {
 /** Shows the banner and waits for the answer. */
 async function show(...leagues: League[]) {
   const fetch = simulateBackend(leagues);
-  const view = render(<FreshnessBanner />);
+  const view = render(<Banner />);
   await vi.waitFor(() => expect(screen.queryByText(/Checking/)).toBeNull());
   return { fetch, ...view };
 }
@@ -145,7 +151,7 @@ describe("the request", () => {
 
   test("nothing is claimed before the answer arrives", () => {
     simulateFetch(noAnswerYet);
-    render(<FreshnessBanner />);
+    render(<Banner />);
 
     expect(screen.getByRole("region").textContent).toBe("Checking whether the data is up to date…");
   });
@@ -156,7 +162,7 @@ describe("the request", () => {
     ["the answer is unexpected", async () => Response.json([{}]), "not in the expected form"],
   ])("the banner stays and says so when %s", async (_name, answer, reason) => {
     simulateFetch(answer);
-    render(<FreshnessBanner />);
+    render(<Banner />);
 
     expect((await screen.findByRole("alert")).textContent).toContain(reason);
     expect(screen.getByText("Could not check whether the data is up to date.")).toBeTruthy();
@@ -166,7 +172,7 @@ describe("the request", () => {
   test("a timeout can be repeated, and the new answer replaces the error", async () => {
     vi.useFakeTimers();
     simulateFetch(noAnswerYet);
-    render(<FreshnessBanner />);
+    render(<Banner />);
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(screen.getByRole("alert").textContent).toContain("within 15 seconds");
 
@@ -183,7 +189,7 @@ describe("the request", () => {
 
   test("the keyboard is not lost when the new answer needs no warning", async () => {
     simulateFetch(async () => new Response(null, { status: 502 }));
-    const { container } = render(<FreshnessBanner />);
+    const { container } = render(<Banner />);
     const button = await screen.findByRole("button", { name: "Try again" });
     simulateBackend();
     button.focus();

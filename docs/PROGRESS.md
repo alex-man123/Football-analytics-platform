@@ -35,7 +35,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | Substep of 5.6 | Status |
 |---|---|
 | 5.6.1 — Predictions of matches that have started (issues 39 and 40) | Finished |
-| 5.6.2 — Fixtures page | Not started |
+| 5.6.2 — Fixtures page | Finished |
 | 5.6.3 — Match Analysis: match and team form | Not started |
 | 5.6.4 — Match Analysis: the three models and their verdicts | Not started |
 | 5.6.5 — Match Analysis: exact scores | Not started |
@@ -74,7 +74,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7. Commit `ea9fd18`
 - [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API. Commit `9c2bd1b`
 - [x] 5.5.7: final checks of the whole step 5.5. All acceptance criteria are met, and no code had to change
-- [x] 5.6.1: after the kick-off, the API shows the last prediction of each model whatever its version, and the confidence that was saved with it (issues 39 and 40)
+- [x] 5.6.1: after the kick-off, the API shows the last prediction of each model whatever its version, and the confidence that was saved with it (issues 39 and 40). Commit `cd833fb`
+- [x] 5.6.2: Fixtures page, with the upcoming matches, filters for the league and the season kept in the address, pages of 20 matches and a link to each match
 
 ### Phase 4
 
@@ -288,6 +289,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-29 | Owner: an upcoming match shows only predictions of the versions in use. Any other match shows the last prediction of each model before the kick-off, also of an earlier version or a retired model | What was predicted before a match does not change when the models do |
 | 2026-12-29 | Owner: a new field, `confidence_when_generated`, only in `/predictions/{match_id}`. The meaning of `confidence` does not change | A closed prediction with normal confidence could look reliable, although newer results had already replaced it |
 | 2026-12-29 | A prediction counts as made before the match only if it was generated before the kick-off. Its data cutoff alone is not enough | Otherwise a prediction made later with old data could look like an earlier one |
+| 2026-12-29 | The layout reads the leagues once, and gives them to the banner and to the pages | The filter needs the same answer as the banner. No second request, and "Try again" repairs both |
+| 2026-12-29 | The filters and the page number live only in the address. A filter change is a new step for "Back" and returns to page 1 | Reload, "Back", "Forward" and a shared address cannot disagree with what the page shows |
+| 2026-12-29 | An unknown league in the address stays visible in the filter, with the error of the API. A season or a page that cannot exist is not applied | The filters always say what is applied |
+| 2026-12-29 | While the matches are loading, the page keeps the height of a full list | Otherwise "Back" from a match returned near the top of the list |
 
 ## Known issues and risks
 
@@ -351,6 +356,20 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.6.2, Fixtures page, run on 2026-12-29
+
+The browser used the real API with a copy of the real data, in a separate container.
+
+| Check | Result |
+|---|---|
+| `npm test` | 254 passed, in three time zones. 46 are new. One earlier case is gone: it expected this page to be empty |
+| Deliberate mistakes put into copies of the code, old and new | 106 of 106 found by the tests |
+| Real browser at 320, 360, 768 and 1280 pixels: all matches, one league, a season without matches, a page that does not exist | No horizontal scrolling, nothing outside the window |
+| Filters, next page, reload, then three steps back and three forward | The same address, filters and matches each time: 420 matches in total, 210 in La Liga |
+| "Back" from a match at the end of the list, on a phone and on a desktop | Exactly the earlier position. The first version returned near the top |
+| Page opened with the database stopped | Every part says what is missing, each with its own "Try again". The filter still shows the league from the address |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.6.1, predictions of matches that have started, run on 2026-12-29
 

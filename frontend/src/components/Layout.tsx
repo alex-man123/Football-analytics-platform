@@ -1,6 +1,8 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 
+import { useApi } from "../api/useApi";
+import type { LeaguesState } from "../leagues";
 import { FreshnessBanner } from "./FreshnessBanner";
 import { SystemStatus } from "./SystemStatus";
 
@@ -18,6 +20,8 @@ function menuClass({ isActive }: { isActive: boolean }) {
 
 /** The parts around every page. It stays in place while the pages change. */
 export function Layout() {
+  // Read once, here, because this part stays in place while the pages change.
+  const leagues: LeaguesState = useApi("/api/v1/leagues", {});
   const main = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const shownPath = useRef(pathname);
@@ -55,9 +59,9 @@ export function Layout() {
           </nav>
         </div>
       </header>
-      <FreshnessBanner />
+      <FreshnessBanner state={leagues} />
       <main id="content" ref={main} tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <Outlet />
+        <Outlet context={leagues} />
       </main>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-5xl px-4 py-4">
