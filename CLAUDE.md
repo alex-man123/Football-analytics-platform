@@ -43,8 +43,8 @@ Phases 0 to 4 are approved. Do not start Phase 6 until the owner approves it exp
 ## Stack
 
 - Backend: Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, Pandas, NumPy, SciPy, scikit-learn, Joblib, HTTPX
-- Tests: pytest, respx
-- Frontend: React, TypeScript, Vite, Tailwind CSS, Recharts
+- Tests: pytest, respx; Vitest, Testing Library and jsdom for the frontend
+- Frontend: React, React Router, TypeScript, Vite, Tailwind CSS, Recharts
 - Database: PostgreSQL
 - AI (v1.1): Gemini primary, Groq fallback
 - Infrastructure: Docker, Docker Compose, Git, GitHub
@@ -61,7 +61,8 @@ No other framework or dependency without a clear justification and the owner's a
 - `backend/app/evaluation/` — `splits.py`, `metrics.py`, `backtest.py`, `tuning.py`, `comparison.py`, `run.py` (one evaluation for the API, read-only)
 - `backend/migrations/` — Alembic migrations
 - `backend/tests/` — pytest suite
-- `frontend/src/` — React app; `api/` holds TypeScript types that mirror the backend schemas
+- `frontend/src/` — React app; `api/schema.d.ts` holds the types generated from the backend; never edit it by hand. Read the API only through `api/useApi.ts` (components) or `apiGet` in `api/client.ts`; `api/contract.ts` checks every answer. Show a request with `components/RequestContent.tsx`, and dates with `dates.ts`. `routes.tsx` lists the pages in `pages/`; each one uses `components/Page.tsx`, inside `components/Layout.tsx`. The router never loads data
+- `frontend/openapi.json` — API contract, exported from the backend; `frontend/tools/api-types/` — type generator with its own TypeScript 5
 - `docker-compose.yml` — PostgreSQL only
 - `.env` — local settings, never committed; template in `.env.example`
 
@@ -79,7 +80,8 @@ Run from the repository root unless noted. Setup is in `README.md`.
 - Evaluation (in `backend`): `.venv\Scripts\python -m app.evaluation compare validation`; `--save` only adds rows
 - Backend (in `backend`): `.venv\Scripts\python -m uvicorn app.main:app --reload`
 - Tests (in `backend`, database running): `.venv\Scripts\python -m pytest`
-- Frontend (in `frontend`): `npm run dev`, `npm run build`
+- Frontend (in `frontend`): `npm run dev`, `npm test`, `npm run build`
+- After an API change: `.venv\Scripts\python -m app.api.contract` (in `backend`), then `npm run types:generate` (in `frontend`)
 
 ## Critical rules
 

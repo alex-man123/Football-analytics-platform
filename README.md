@@ -19,7 +19,7 @@ Available now:
 - Poisson and Dixon-Coles models: 1X2, Over/Under, both teams to score and exact scores
 - Elo model: 1X2
 - Backtesting on past seasons, with Log Loss, Brier Score and calibration
-- React page showing the status of the API and the database
+- React application with a menu, page addresses and the status of the API and the database. The pages Dashboard, Fixtures, Predictions and Match Analysis exist, but have no content yet
 
 Planned features are listed in the [roadmap](#roadmap).
 
@@ -43,7 +43,7 @@ Browser ──> Vite + React (5173) ── /api ──> FastAPI (8000) ──> P
 ## Prerequisites
 
 - Python 3.12
-- Node.js 24 (the version used in development)
+- Node.js 24.15 or a newer 24 version (24.15.0 is used in development)
 - Docker Desktop, running
 
 ## Installation
@@ -89,7 +89,10 @@ py -3.12 -m venv .venv
 ```powershell
 cd ..\frontend
 npm ci
+npm run types:install
 ```
+
+The last command installs the generator of the API types. It has its own folder, `frontend/tools/api-types`, because it needs TypeScript 5, while the application uses TypeScript 7.
 
 ### 5. Import football data
 
@@ -119,7 +122,7 @@ cd frontend
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The page should show **API: Running** and **Database: Connected**.
+Open <http://127.0.0.1:5173>. At the bottom of every page, **System status** should show **API: Running** and **Database: Connected**.
 
 To stop the database and keep its data, run `docker compose stop`.
 
@@ -132,12 +135,27 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-Frontend type check and production build:
+Frontend tests, then the type check and production build. The tests simulate the answers of the API, so nothing needs to be running:
 
 ```powershell
 cd frontend
+npm test
 npm run build
 ```
+
+### After a change in the API
+
+The TypeScript types are generated from the backend, never written by hand:
+
+```powershell
+cd backend
+.venv\Scripts\python -m app.api.contract
+cd ..\frontend
+npm run types:generate
+npm run build
+```
+
+The first command writes `frontend/openapi.json`, the second `frontend/src/api/schema.d.ts`. Commit both. If one is forgotten, `pytest` or `npm run build` fails. The database is not needed.
 
 ## Football data
 

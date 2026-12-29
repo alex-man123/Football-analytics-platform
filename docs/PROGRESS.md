@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Current phase
 
@@ -17,10 +17,20 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
-| 5.5 — Frontend foundation | Not started |
+| 5.5 — Frontend foundation | In progress, see the substeps below |
 | 5.6 — Fixtures and Match Analysis | Not started |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
+
+| Substep of 5.5 | Status |
+|---|---|
+| 5.5.1 — API contract and generated types | Finished |
+| 5.5.2 — Test tools | Finished |
+| 5.5.3 — API client and request state | Finished |
+| 5.5.4 — Shared states and dates | Finished |
+| 5.5.5 — Routes and layout | Finished |
+| 5.5.6 — Freshness banner | Not started |
+| 5.5.7 — Final checks | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -48,6 +58,11 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.3: `generate` command, conflict warnings, all goal lines, saved verdicts, `/predictions`, `/predictions/{id}`, `/models` and `/models/performance`. Tried first on a copy, then saved in the real database after a verified backup. The owner merged it into `main` through pull request #5
 - [x] 5.3, correction after the review: the import finds results whose date another provider contradicts, and the answer no longer depends on the current time (issue 38). The owner merged it into `main` through pull request #6
 - [x] 5.4: migration `0003`, one evaluation at a time in a separate process, `POST /backtesting/runs`, `GET /backtesting/runs` and `GET /backtesting/runs/{run_id}`. Tried first on copies, then applied to the real database after a verified backup. The code is in `main` through pull request #8
+- [x] 5.5.1: API contract exported to `frontend/openapi.json`, TypeScript types generated from it, and checks that find every difference. Commit `7b97f1d`
+- [x] 5.5.2: Vitest, Testing Library and jsdom, and the first tests of the frontend, for the "System status" card. Commit `fe131aa`
+- [x] 5.5.3: `apiGet` and `useApi`, with types from the contract, a check of every answer and separate kinds of errors (issue 52). Commit `ce10b35`
+- [x] 5.5.4: time limit of 15 seconds, "Try again", shared loading, error and empty states, and dates in local time. Commit `f914ab9`
+- [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7
 
 ### Phase 4
 
@@ -240,6 +255,20 @@ State of the repository and computer before Phase 1.
 | 2026-12-28 | The process notices the end of the API through `multiprocessing`, not through its standard input | On Windows, a process that waits for its standard input stops forever while it loads NumPy |
 | 2026-12-28 | A backtest has its own fingerprint of the data, with team names instead of IDs | The one saved with predictions changes when the database is built again |
 | 2026-12-27 | Owner: a conflict has no endpoint of its own; failed imports get no table for now | The warnings and `/data-quality` show the conflicts. Saving failed imports is optional |
+| 2026-12-28 | Owner: the plan of step 5.5 is approved, in the substeps 5.5.1 to 5.5.7. Each one is checked and reported before the next one starts | Small steps that can be verified |
+| 2026-12-28 | Owner: `openapi-typescript` gets its own folder with TypeScript 5; the frontend stays on TypeScript 7.1.2 | Version 7.13.0 does not start with TypeScript 7 |
+| 2026-12-28 | Owner: `@testing-library/dom` may be added, only for development | Testing Library does not work without it. It is installed in step 5.5.2 |
+| 2026-12-28 | `openapi.json` and the generated types are committed. `pytest` compares the first with the API, and `npm run build` the second with the first | A change in the API cannot reach the frontend unseen, and is visible in the review |
+| 2026-12-28 | The frontend checks the form of every answer with the rules in `openapi.json`, through a small module of its own | TypeScript cannot see what really arrives. No new dependency and no rules written twice; the page grows by about 7 KB, compressed |
+| 2026-12-28 | An empty `502` or `504` means that the backend is not reachable | Vite sends it when the API is stopped. The backend never does |
+| 2026-12-28 | The client only reads. `POST` is added when a page needs it | No page of Phase 5 sends data |
+| 2026-12-28 | Owner: a request of the interface ends after 15 seconds, and a failed one can be repeated with "Try again" | No request may wait forever. The backend itself gives up on a stopped database after 3 seconds, so its clearer error arrives first |
+| 2026-12-28 | "Try again" appears after every kind of failure, also after `404` and `422` | One rule for all pages. Repeating a read request changes nothing |
+| 2026-12-28 | A day without a confirmed hour is shown in UTC, all other moments in local time | In America, 00:00 UTC is still the day before |
+| 2026-12-29 | Owner: `createBrowserRouter` instead of `BrowserRouter` | A page that stops with an error keeps the menu, and "Back" returns to the same place. It costs 18 KB more, compressed |
+| 2026-12-29 | The router only chooses the page; data is read through `useApi` | One way to read data, with one set of rules for errors |
+| 2026-12-29 | The focus moves to the new heading only when the path changes, not when a filter in the address changes | A filter must not take the keyboard away from its own control |
+| 2026-12-29 | An impossible match ID is refused before any request. A test compares the limits with the contract | The API would only answer with an error |
 
 ## Known issues and risks
 
@@ -296,12 +325,72 @@ State of the repository and computer before Phase 1.
 | 49 | A run whose calculation has ended can still be shown as `running`, when the database did not work at the moment when the end had to be saved. This happens in two cases: the API is killed and the database does not work at its next start, or PostgreSQL is stopped exactly when the calculation ends. In the second case the results are lost, although the API is still running | Accepted: GET requests must not write. The next `POST` or the next start of the API marks the run as `interrupted`, and a new run gives the same numbers. Both the official results and later runs are safe. Tried with a real PostgreSQL server that was stopped during a run | 5 |
 | 50 | If PostgreSQL restarts during a run, the lock is lost. A second run could start while the first one is still calculating | Accepted: the API stops the first process when it starts the second, and a run marked as `failed` cannot be changed | 5 |
 | 51 | The code of step 5.4 needs migration `0003`. Before it, the three new endpoints answer `500` and the start of the API logs a warning. All other endpoints work | **Resolved in step 5.4.7** for the real database. It still applies to any other database until `alembic upgrade head` | 5 |
+| 52 | The "System status" card trusts the form of the answer. If something other than this API answers with valid JSON, `{}` appears as "Running" and "Unavailable", and `null` empties the page. After a `500`, the text says that the backend is not reachable, although it answered. Found in step 5.5.2; the backend never sends the first two | **Resolved in step 5.5.3:** only an answer with the form of the contract is accepted, and an error of the backend has its own text | 5 |
 
 ## Open decisions for the owner
 
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.5, routes and layout, run on 2026-12-29
+
+| Check | Result |
+|---|---|
+| `npm test` | 188 passed: the 133 earlier ones and 55 new |
+| Deliberate mistakes put into copies of the code | 34 of 34 found by the tests. The first run missed two, so two tests were made stricter or added |
+| Real browser at 360, 768 and 1280 pixels, five addresses each | No horizontal scrolling, nothing outside the window, footer at the bottom |
+| Six addresses opened directly, then reloaded | The right page both times |
+| Back and forward, and the keyboard alone | Right page and title; "Back" returns to the earlier position; the menu and "Skip to content" work without a mouse |
+| Requests during five navigations | None. The status is read once, when the application opens |
+| Real API with a separate database, then the database stopped, then the API stopped | Correct status each time, and the page stays visible |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+### Step 5.5.4, shared states and dates, run on 2026-12-28
+
+| Check | Result |
+|---|---|
+| `npm test` | 133 passed, 41 more than before, with the computer set to three time zones |
+| Deliberate mistakes put into copies of the code, old and new | 61 of 61 found by the tests |
+| Real browser, 375 pixels wide, with a server that accepts the request and never answers | After 15 seconds, the message about the time limit and the button |
+| The button used from the keyboard | "Checking", then the real state. One new request reached the server, and the keyboard stayed in the section |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+### Step 5.5.3, API client, run on 2026-12-28
+
+The real answers come from a copy of the data, in a separate container.
+
+| Check | Result |
+|---|---|
+| `npm test` | 92 passed, 84 more than before |
+| Deliberate mistakes put into copies of the code | 34 of 34 found by the tests. The first run missed one, so a test was added |
+| 408 real answers, from all 14 addresses that can be read | 404 accepted without any change; the 4 expected errors recognised, with their codes. The copy has no saved backtest, so a completed run was not among them |
+| Card in a real browser: all running, database stopped, API stopped | Correct text each time |
+| Card in a real browser, with another program on port 8000 that answers `{}`, `null` or `500` (issue 52) | Never "Running", never an empty page |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+### Step 5.5.2, test tools, run on 2026-12-28
+
+| Check | Result |
+|---|---|
+| `npm test` | 8 passed. The card is tested when the system works, when the database or the API does not, and when the state is not known |
+| Deliberate mistakes put into copies of the code | 11 of 11 found by the tests. The first run missed one, so a test for the answer `500` was added |
+| New installation in a copy, then `npm test` and `npm run build` | Passed |
+| Built JavaScript and CSS | Same names and sizes as before: the test tools do not reach the browser |
+| `tests/test_api_contract.py` | 10 passed. The backend did not change, so the other tests were not run again |
+
+### Step 5.5.1, API contract, run on 2026-12-28
+
+The tests ran in a separate container, and the deliberate changes in a copy of the project.
+
+| Check | Result |
+|---|---|
+| `pytest` | 814 passed, of which 10 new; 1 deprecation warning (issue 15) |
+| Three incompatible changes in the answer of `/leagues`: renamed field, other value, field that can be empty | `pytest` found all three. With only the contract exported again, `npm run types:check` found them. With new types, TypeScript 7 refused code that used the old ones |
+| Changes reverted | Both files identical to the project |
+| New installation in a copy, then `npm run build` | Passed |
+| `alembic check` | Passed; no migration needed |
+| Built JavaScript and CSS | Same names and sizes as before: the types do not reach the browser |
 
 ### Step 5.4.7, the real database, run on 2026-12-28
 

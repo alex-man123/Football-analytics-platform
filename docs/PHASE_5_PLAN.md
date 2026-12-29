@@ -166,6 +166,7 @@ Every error has the same form:
 - Logs keep the error type, never connection details, keys or `.env` values.
 - football-data.org errors (no key, refused key, rate limit, timeout, server error) affect only the import. The API and the pages keep working with the saved data.
 - In the interface, an error in one section does not empty the whole page, and offers "Try again".
+- A request of the interface ends after 15 seconds, with its own message.
 
 ### Backtesting
 
