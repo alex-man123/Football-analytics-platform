@@ -19,7 +19,10 @@ Available now:
 - Poisson and Dixon-Coles models: 1X2, Over/Under, both teams to score and exact scores
 - Elo model: 1X2
 - Backtesting on past seasons, with Log Loss, Brier Score and calibration
-- React application with a menu, page addresses and the status of the API and the database. The pages Dashboard, Fixtures, Predictions and Match Analysis exist, but have no content yet
+- React application with a menu, page addresses and the status of the API and the database. The pages Dashboard and Predictions exist, but have no content yet
+- Fixtures page: upcoming matches, with filters for the league and the season and a link to each match. The filters stay in the address, so a view can be reloaded or shared
+- Match Analysis page: the match with its state and score, what each provider reported, conflicts between the reports, and the form of both teams. The predictions are not on this page yet
+- A warning on every page when the data of a league is not up to date
 
 Planned features are listed in the [roadmap](#roadmap).
 
@@ -272,9 +275,11 @@ The API never calculates a prediction. It shows the saved one and, for each requ
 | `current` | Based on everything that is known now |
 | `outdated` | Results are missing or in conflict, so nothing better can be made yet |
 | `superseded` | Results were added or corrected since. Run `generate` again |
-| `closed` | The match has started, or was postponed or cancelled. The last prediction before the kick-off is shown |
+| `closed` | The match has started, or was postponed or cancelled. The last prediction of each model before the kick-off is shown, also from an earlier version of the model |
 
 `state_reasons` gives every reason. Only a `current` prediction can have normal confidence. Here a result is missing from the kick-off on, without the 24 hours that a league gets.
+
+`confidence` describes the present, so it is always `reduced` for a `closed` prediction. `confidence_when_generated`, in `/predictions/{match_id}`, is the confidence saved with the prediction and never changes.
 
 A verdict in `/models/performance` is `better`, `worse` or `not_clear`. It is `not_clear` when the 95% interval of the difference contains zero. Judge the models only by the `holdout`: the `validation` season was used to choose their settings, so its verdicts can be too optimistic.
 

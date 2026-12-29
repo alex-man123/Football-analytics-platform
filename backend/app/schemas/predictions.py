@@ -66,7 +66,9 @@ class PredictionDetail(PredictionSummary):
     both_teams_to_score: BothTeamsToScore | None
     # From the most likely score to the least likely.
     exact_scores: list[ExactScore] | None
-    # These describe the moment of the prediction. The state describes the present.
+    # These describe the moment of the prediction. The state and the confidence above
+    # describe the present, so after the kick-off only this one can still be normal.
+    confidence_when_generated: Literal["normal", "reduced"]
     inputs: PredictionInputs
     warnings: list[str]
     diagnostics: dict[str, Any]
@@ -75,7 +77,8 @@ class PredictionDetail(PredictionSummary):
 class MatchPredictions(BaseModel):
     match: FixtureItem
     status: MatchState
-    # The newest prediction of each model in use, made before the kick-off.
+    # The newest prediction of each model, made before the kick-off. For an upcoming match,
+    # only from the versions in use. Afterwards from any version, also of a retired model.
     predictions: list[PredictionDetail]
     # Why there are no predictions. The second one can no longer change.
     missing_reason: Literal["not_generated", "not_generated_before_kickoff"] | None

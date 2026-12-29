@@ -194,6 +194,9 @@ export interface paths {
         /**
          * Read Match Predictions
          * @description All markets of one match, from every model in use.
+         *
+         *     When the match is no longer upcoming: the last predictions made before the kick-off,
+         *     also from earlier model versions.
          */
         get: operations["read_match_predictions_api_v1_predictions__match_id__get"];
         put?: never;
@@ -846,6 +849,11 @@ export interface components {
             both_teams_to_score: components["schemas"]["BothTeamsToScore"] | null;
             /** Exact Scores */
             exact_scores: components["schemas"]["ExactScore"][] | null;
+            /**
+             * Confidence When Generated
+             * @enum {string}
+             */
+            confidence_when_generated: "normal" | "reduced";
             inputs: components["schemas"]["PredictionInputs"];
             /** Warnings */
             warnings: string[];

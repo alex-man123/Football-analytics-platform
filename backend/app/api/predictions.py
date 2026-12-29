@@ -23,5 +23,9 @@ def read_predictions(
 def read_match_predictions(
     session: ReadSession, now: Now, match_id: Annotated[RecordId, Path()]
 ) -> MatchPredictions:
-    """All markets of one match, from every model in use."""
+    """All markets of one match, from every model in use.
+
+    When the match is no longer upcoming: the last predictions made before the kick-off,
+    also from earlier model versions.
+    """
     return predictions.read_match_predictions(session, match_id, now)

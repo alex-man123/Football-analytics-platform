@@ -17,8 +17,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
-| 5.5 — Frontend foundation | In progress, see the substeps below |
-| 5.6 — Fixtures and Match Analysis | Not started |
+| 5.5 — Frontend foundation | Finished |
+| 5.6 — Fixtures and Match Analysis | In progress, see the substeps below |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
 
@@ -29,8 +29,17 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.5.3 — API client and request state | Finished |
 | 5.5.4 — Shared states and dates | Finished |
 | 5.5.5 — Routes and layout | Finished |
-| 5.5.6 — Freshness banner | Not started |
-| 5.5.7 — Final checks | Not started |
+| 5.5.6 — Freshness banner | Finished |
+| 5.5.7 — Final checks | Finished |
+
+| Substep of 5.6 | Status |
+|---|---|
+| 5.6.1 — Predictions of matches that have started (issues 39 and 40) | Finished |
+| 5.6.2 — Fixtures page | Finished |
+| 5.6.3 — Match Analysis: match and team form | Finished |
+| 5.6.4 — Match Analysis: the three models and their verdicts | Not started |
+| 5.6.5 — Match Analysis: exact scores | Not started |
+| 5.6.6 — Final checks | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -62,7 +71,12 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.2: Vitest, Testing Library and jsdom, and the first tests of the frontend, for the "System status" card. Commit `fe131aa`
 - [x] 5.5.3: `apiGet` and `useApi`, with types from the contract, a check of every answer and separate kinds of errors (issue 52). Commit `ce10b35`
 - [x] 5.5.4: time limit of 15 seconds, "Try again", shared loading, error and empty states, and dates in local time. Commit `f914ab9`
-- [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7
+- [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7. Commit `ea9fd18`
+- [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API. Commit `9c2bd1b`
+- [x] 5.5.7: final checks of the whole step 5.5. All acceptance criteria are met, and no code had to change
+- [x] 5.6.1: after the kick-off, the API shows the last prediction of each model whatever its version, and the confidence that was saved with it (issues 39 and 40). Commit `cd833fb`
+- [x] 5.6.2: Fixtures page, with the upcoming matches, filters for the league and the season kept in the address, pages of 20 matches and a link to each match. Commit `1d064bd`. Then one error message instead of three on this page when the backend is stopped. Commit `b75bdb5`
+- [x] 5.6.3: Match Analysis with the match, its state and score, the reports of the providers with their conflicts, and the form of both teams
 
 ### Phase 4
 
@@ -124,8 +138,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.5 to 5.8
-- [ ] Before steps 5.6 and 5.7: issues 39, 40 and 41, found in the review of step 5.3
+- [ ] Phase 5, steps 5.6 to 5.8
+- [ ] Before step 5.7: issue 41, found in the review of step 5.3
 - [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
@@ -269,6 +283,22 @@ State of the repository and computer before Phase 1.
 | 2026-12-29 | The router only chooses the page; data is read through `useApi` | One way to read data, with one set of rules for errors |
 | 2026-12-29 | The focus moves to the new heading only when the path changes, not when a filter in the address changes | A filter must not take the keyboard away from its own control |
 | 2026-12-29 | An impossible match ID is refused before any request. A test compares the limits with the contract | The API would only answer with an error |
+| 2026-12-29 | Owner: the freshness of the data is read once, when the application opens | No request and no "Checking" at each navigation. When everything is up to date the banner says nothing, because the page may stay open longer than that is true |
+| 2026-12-29 | The banner says "overdue", not "after 24 hours" | The limit is a setting of the backend, and the API does not send it |
+| 2026-12-29 | The latest result is shown with its day only, in UTC | The API does not say whether the hour of that match was confirmed |
+| 2026-12-29 | Owner: step 5.6 has the substeps 5.6.1 to 5.6.6. Each one is checked and reported before the next one starts | Small steps that can be verified |
+| 2026-12-29 | Owner: an upcoming match shows only predictions of the versions in use. Any other match shows the last prediction of each model before the kick-off, also of an earlier version or a retired model | What was predicted before a match does not change when the models do |
+| 2026-12-29 | Owner: a new field, `confidence_when_generated`, only in `/predictions/{match_id}`. The meaning of `confidence` does not change | A closed prediction with normal confidence could look reliable, although newer results had already replaced it |
+| 2026-12-29 | A prediction counts as made before the match only if it was generated before the kick-off. Its data cutoff alone is not enough | Otherwise a prediction made later with old data could look like an earlier one |
+| 2026-12-29 | The layout reads the leagues once, and gives them to the banner and to the pages | The filter needs the same answer as the banner. No second request, and "Try again" repairs both |
+| 2026-12-29 | The filters and the page number live only in the address. A filter change is a new step for "Back" and returns to page 1 | Reload, "Back", "Forward" and a shared address cannot disagree with what the page shows |
+| 2026-12-29 | An unknown league in the address stays visible in the filter, with the error of the API. A season or a page that cannot exist is not applied | The filters always say what is applied |
+| 2026-12-29 | While the matches are loading, the page keeps the height of a full list | Otherwise "Back" from a match returned near the top of the list |
+| 2026-12-29 | One problem, one message: when the list of matches fails, the filters say nothing, and "Try again" of the list also reads the seasons again | Three messages about one stopped backend looked like three problems |
+| 2026-12-29 | Owner: a match without a result is "Awaiting result — no result has been reported yet". The page never says "Live", and does not say that the match has started | The API has no state for a match in progress |
+| 2026-12-29 | Owner: the form is the current one for upcoming and postponed matches, and the one before the kick-off for finished, cancelled and awaiting matches. The page says which one it shows | No later result may appear in the form of a past match. But the history is counted for one year before the chosen moment: before its last scheduled match, each of the 40 teams would look new, while today only 6 do |
+| 2026-12-29 | A difference is a conflict only when the backend says so. The page shows every reported value, the value it uses and the rule, and calls no provider the right one | The import decides what is in conflict, and only from the reports |
+| 2026-12-29 | Two forms that fail give one message, and one "Try again" repairs both. An unknown match has a link to the Fixtures instead of "Try again" | One problem, one message. Reading an unknown match again would not help |
 
 ## Known issues and risks
 
@@ -312,8 +342,8 @@ State of the repository and computer before Phase 1.
 | 36 | Every change in the results adds up to 1,260 predictions, about 3.7 MB | Accepted: the history is needed, and one import per round adds little | 5 |
 | 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. The interface should show the size of the difference too | 5 |
 | 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Resolved in step 5.3**, in two corrections. The first one depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
-| 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | Backlog: before step 5.6, and before any new model version | 5 |
-| 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | Backlog: before step 5.6 | 5 |
+| 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | **Resolved in step 5.6.1:** once a match is no longer upcoming, the last prediction of each model before the kick-off is shown, whatever its version | 5 |
+| 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | **Resolved in step 5.6.1:** the new field `confidence_when_generated` shows the saved value. `confidence` still describes the present | 5 |
 | 41 | The list of predictions does not say why a `current` prediction has low confidence. The reason, a team with few recent matches, is only in the answer for one match | Backlog: before step 5.7 | 5 |
 | 42 | Without new results, a prediction stays `current` and `generate` does not renew it, although old matches lose weight. The same calculation differs by up to 1.7 percentage points after 30 days and 3.7 after 90. Elo does not change | Backlog. It matters mostly during the summer break | 5 |
 | 43 | When matches without a result are postponed, a prediction becomes `current`, but its saved text still says "not up to date" until the next `generate` | Backlog | 5 |
@@ -332,6 +362,95 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.6.3, Match Analysis: match and team form, run on 2026-12-29
+
+The browser used the real API with a copy of the real data, in a separate container. The real data has no conflicts, no postponed and no cancelled matches. For these states, invented reports of a second provider were added only to that container, and the real rules of the import settled them.
+
+| Check | Result |
+|---|---|
+| `npm test` | 304 passed, in the time zones of Bucharest, Los Angeles and Tokyo. 49 are new. Two earlier cases are gone: they expected this page to be empty. New tests check what it reads instead |
+| Deliberate mistakes put into copies of the code | 77 of 77 found by the tests. In the first round one was not found: the invented numbers of two columns were the same |
+| Real browser at 320, 360, 768 and 1280 pixels, 12 matches: all five states, three kinds of differences, unknown hour, no history, a match that does not exist | No horizontal scrolling, nothing outside the window or cut off, no message in the console |
+| "Back" from a match opened from the form, at the same four widths | Exactly the earlier position. The first version returned to the top or near it |
+| One form blocked, both blocked, then "Try again"; page opened with the database stopped | One message each time, and the rest of the page stays visible when only the form fails. "Try again" repairs everything |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+Known limits, which do not block the next step:
+
+- The page does not refresh by itself. A match that starts while the page is open keeps its earlier state until the page is loaded again.
+- When a disputed match has got a later date, nobody can say which results were known before it was played. Its form uses the date shown on the page.
+- The explanations of the differences are the texts of the API, and the providers appear with their codes.
+
+### Step 5.6.2, Fixtures page, run on 2026-12-29
+
+The browser used the real API with a copy of the real data, in a separate container.
+
+| Check | Result |
+|---|---|
+| `npm test` | 254 passed, in three time zones. 46 are new. One earlier case is gone: it expected this page to be empty |
+| Deliberate mistakes put into copies of the code, old and new | 106 of 106 found by the tests |
+| Real browser at 320, 360, 768 and 1280 pixels: all matches, one league, a season without matches, a page that does not exist | No horizontal scrolling, nothing outside the window |
+| Filters, next page, reload, then three steps back and three forward | The same address, filters and matches each time: 420 matches in total, 210 in La Liga |
+| "Back" from a match at the end of the list, on a phone and on a desktop | Exactly the earlier position. The first version returned near the top |
+| Page opened with the database stopped | One message for the matches and the filters, whose "Try again" also reads the seasons again. The warning about old data and the system status keep their own. The filter still shows the league from the address. The first version, in commit `1d064bd`, showed one message for each part; corrected in commit `b75bdb5` |
+| After that correction | `npm test`: 257 passed, in three time zones. 9 of 9 new deliberate mistakes found |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+### Step 5.6.1, predictions of matches that have started, run on 2026-12-29
+
+The tests ran in a separate container. The comparison used a copy of the real data.
+
+| Check | Result |
+|---|---|
+| `pytest` | 833 passed: the 814 earlier ones and 19 new; 1 deprecation warning (issue 15) |
+| The same tests on the code before the change | 15 of the new ones fail. The other four protect rules that were already right |
+| Deliberate mistakes put into copies of the code | 20 of 20 found by the tests |
+| 263 answers of the earlier and the new API compared | Identical, except for the new field. The lists of predictions did not change at all |
+| Contract | Exported again, with new types. The earlier contract accepts all 263 new answers |
+| `npm test`, `npm run build` | 209 passed; passed. The frontend code did not change, except for the generated types |
+| `alembic check` | Passed; no migration needed |
+
+A frontend with the new contract refuses the match predictions of a backend from before this step, because the new field is missing. Both are always updated together.
+
+### Step 5.5.7, final checks of step 5.5, run on 2026-12-29
+
+Everything ran on commit `9c2bd1b`. The backend tests and the browser used a separate container, with a copy of the real data for the browser.
+
+| Check | Result |
+|---|---|
+| `pytest` | 814 passed; 1 deprecation warning (issue 15) |
+| `npm test` | 209 passed, in three time zones |
+| New installation of the frontend from a clone, then new types, `npm test` and `npm run build` | Passed. The new types are identical to the saved ones, and `npm audit` reports 0 vulnerabilities |
+| `alembic check` | Passed; no migration needed |
+| Deliberate mistakes put into copies of the routes, the layout and the banner | 61 of 61 found by the tests |
+| Real browser at 320, 360, 768 and 1280 pixels, five addresses each | No horizontal scrolling, banner on every page |
+| Addresses opened directly and reloaded, back and forward, the keyboard alone | Right page, title and focus. No request during five navigations |
+| Banner with the real API | Latest result 2026-09-20 in both leagues, 101 results missing or in conflict in La Liga and 120 in the Premier League |
+| Banner with an empty database, and with changed answers: all leagues up to date, one league outdated, no known result | Correct text each time; nothing when all leagues are up to date |
+| `500`, an answer in the wrong form, no answer for 15 seconds, database stopped, API stopped | Clear message each time, and the page stays visible. "Try again" sends one request |
+| README and `CLAUDE.md` compared with the project | The 15 endpoints with their parameters, the frontend commands, the links and the frontend paths are correct |
+| Real database | Identical before and after |
+
+Known limits, which do not block the next step:
+
+- The freshness of the data is read only when the application opens. A page that stays open shows the state from that moment.
+- `/leagues` gives one number for missing results and results in conflict, so the banner cannot separate them.
+- When the API is stopped, two errors appear: one in the banner and one in "System status".
+
+### Step 5.5.6, freshness banner, run on 2026-12-29
+
+The browser used the real API with a copy of the real data, in a separate container.
+
+| Check | Result |
+|---|---|
+| `npm test` | 209 passed: the 188 earlier ones and 21 new, in three time zones |
+| Deliberate mistakes put into copies of the code, old and new | 61 of 61 found by the tests. The first run missed one, so a test was made stricter |
+| Banner compared with the API and with a separate SQL query | Same values: latest result 2026-09-20 in both leagues, 101 results missing in La Liga and 120 in the Premier League |
+| Real browser at 360, 768 and 1280 pixels, five addresses each | Banner on every page, no horizontal scrolling, nothing outside the window |
+| Requests during five navigations | None |
+| Database stopped, then the API stopped and "Try again" | The banner says what could not be checked and why; the menu and the pages work |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
 
 ### Step 5.5.5, routes and layout, run on 2026-12-29
 
