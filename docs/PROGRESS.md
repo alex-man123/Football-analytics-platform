@@ -17,7 +17,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.2 — Matches and quality | Finished |
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
-| 5.5 — Frontend foundation | In progress, see the substeps below |
+| 5.5 — Frontend foundation | Finished |
 | 5.6 — Fixtures and Match Analysis | Not started |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
@@ -30,7 +30,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.5.4 — Shared states and dates | Finished |
 | 5.5.5 — Routes and layout | Finished |
 | 5.5.6 — Freshness banner | Finished |
-| 5.5.7 — Final checks | Not started |
+| 5.5.7 — Final checks | Finished |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -63,7 +63,8 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.5.3: `apiGet` and `useApi`, with types from the contract, a check of every answer and separate kinds of errors (issue 52). Commit `ce10b35`
 - [x] 5.5.4: time limit of 15 seconds, "Try again", shared loading, error and empty states, and dates in local time. Commit `f914ab9`
 - [x] 5.5.5: page addresses, menu, layout for phone and desktop, system status in the footer, "Page not found". The four pages have no content until steps 5.6 and 5.7. Commit `ea9fd18`
-- [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API
+- [x] 5.5.6: warning on every page when the data of a league is not up to date, with the day of the latest result and the reasons given by the API. Commit `9c2bd1b`
+- [x] 5.5.7: final checks of the whole step 5.5. All acceptance criteria are met, and no code had to change
 
 ### Phase 4
 
@@ -125,7 +126,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.5 to 5.8
+- [ ] Phase 5, steps 5.6 to 5.8
 - [ ] Before steps 5.6 and 5.7: issues 39, 40 and 41, found in the review of step 5.3
 - [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
@@ -336,6 +337,31 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.5.7, final checks of step 5.5, run on 2026-12-29
+
+Everything ran on commit `9c2bd1b`. The backend tests and the browser used a separate container, with a copy of the real data for the browser.
+
+| Check | Result |
+|---|---|
+| `pytest` | 814 passed; 1 deprecation warning (issue 15) |
+| `npm test` | 209 passed, in three time zones |
+| New installation of the frontend from a clone, then new types, `npm test` and `npm run build` | Passed. The new types are identical to the saved ones, and `npm audit` reports 0 vulnerabilities |
+| `alembic check` | Passed; no migration needed |
+| Deliberate mistakes put into copies of the routes, the layout and the banner | 61 of 61 found by the tests |
+| Real browser at 320, 360, 768 and 1280 pixels, five addresses each | No horizontal scrolling, banner on every page |
+| Addresses opened directly and reloaded, back and forward, the keyboard alone | Right page, title and focus. No request during five navigations |
+| Banner with the real API | Latest result 2026-09-20 in both leagues, 101 results missing or in conflict in La Liga and 120 in the Premier League |
+| Banner with an empty database, and with changed answers: all leagues up to date, one league outdated, no known result | Correct text each time; nothing when all leagues are up to date |
+| `500`, an answer in the wrong form, no answer for 15 seconds, database stopped, API stopped | Clear message each time, and the page stays visible. "Try again" sends one request |
+| README and `CLAUDE.md` compared with the project | The 15 endpoints with their parameters, the frontend commands, the links and the frontend paths are correct |
+| Real database | Identical before and after |
+
+Known limits, which do not block the next step:
+
+- The freshness of the data is read only when the application opens. A page that stays open shows the state from that moment.
+- `/leagues` gives one number for missing results and results in conflict, so the banner cannot separate them.
+- When the API is stopped, two errors appear: one in the banner and one in "System status".
 
 ### Step 5.5.6, freshness banner, run on 2026-12-29
 

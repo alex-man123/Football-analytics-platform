@@ -253,6 +253,12 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 **5.5 — Frontend foundation.** Routes, typed client, layout, shared states, freshness banner, test tools.
 - Accepted when: types match the backend; loading, error, empty and outdated states are tested; the layout works on a phone and on a desktop.
+- **Finished on 2026-12-29.** All three criteria are met:
+  - The types are generated from the API contract. `pytest` and `npm run build` fail when the backend, the contract and the types differ.
+  - The states are tested with simulated answers, and were also checked in a real browser with a copy of the real data.
+  - The layout was checked at 320, 360, 768 and 1280 pixels, without horizontal scrolling.
+  - The four pages have an address and a title, but no content until steps 5.6 and 5.7.
+  - The details of all checks and the known limits are in `PROGRESS.md`. Issues 39 and 40 come before step 5.6, and issue 41 before step 5.7.
 
 **5.6 — Fixtures and Match Analysis.**
 - Accepted when: filters work and stay in the address; all content of spec section 16.1 is present; the three models are visible; each market shows its verdict.
