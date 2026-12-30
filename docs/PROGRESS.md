@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Current phase
 
@@ -37,7 +37,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.6.1 — Predictions of matches that have started (issues 39 and 40) | Finished |
 | 5.6.2 — Fixtures page | Finished |
 | 5.6.3 — Match Analysis: match and team form | Finished |
-| 5.6.4 — Match Analysis: the three models and their verdicts | Not started |
+| 5.6.4 — Match Analysis: the three models and their verdicts | Finished |
 | 5.6.5 — Match Analysis: exact scores | Not started |
 | 5.6.6 — Final checks | Not started |
 
@@ -77,6 +77,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.6.1: after the kick-off, the API shows the last prediction of each model whatever its version, and the confidence that was saved with it (issues 39 and 40). Commit `cd833fb`
 - [x] 5.6.2: Fixtures page, with the upcoming matches, filters for the league and the season kept in the address, pages of 20 matches and a link to each match. Commit `1d064bd`. Then one error message instead of three on this page when the backend is stopped. Commit `b75bdb5`
 - [x] 5.6.3: Match Analysis with the match, its state and score, the reports of the providers with their conflicts, and the form of both teams
+- [x] 5.6.4: Match Analysis with the predictions of the three models: expected goals, 1X2, four goal lines, both teams to score, their state and warnings, and the verdict of each market
 
 ### Phase 4
 
@@ -299,6 +300,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-29 | Owner: the form is the current one for upcoming and postponed matches, and the one before the kick-off for finished, cancelled and awaiting matches. The page says which one it shows | No later result may appear in the form of a past match. But the history is counted for one year before the chosen moment: before its last scheduled match, each of the 40 teams would look new, while today only 6 do |
 | 2026-12-29 | A difference is a conflict only when the backend says so. The page shows every reported value, the value it uses and the rule, and calls no provider the right one | The import decides what is in conflict, and only from the reports |
 | 2026-12-29 | Two forms that fail give one message, and one "Try again" repairs both. An unknown match has a link to the Fixtures instead of "Try again" | One problem, one message. Reading an unknown match again would not help |
+| 2026-12-30 | A verdict is shown only for the exact name and version of the model, and only from the holdout. Without a saved result, the page says that there is no verdict | The verdict of a new version must not make an old prediction look proven, or the other way round |
+| 2026-12-30 | After the kick-off, the page shows only the confidence from when the prediction was made. Before it, both are shown when they differ | The present confidence of a closed prediction is always reduced, so it says nothing |
+| 2026-12-30 | Models with the same time, data, state and confidence are described together | They are generated together, so the same facts would appear three times |
+| 2026-12-30 | The probabilities are simple bars with the numbers written below, without Recharts | A bar of two or three parts needs no library. Recharts is considered again for the exact scores, in step 5.6.5 |
 
 ## Known issues and risks
 
@@ -328,7 +333,7 @@ State of the repository and computer before Phase 1.
 | 22 | A newly promoted team and a well-known team can both get average strength; only the warning shows the difference | Keep the warning visible in the API and the web page | 5 |
 | 23 | Predictions for 2026/27 use results only up to 2026-09-20, because newer ones are missing | Every prediction carries a warning; solved by the football-data.org import | 2 |
 | 24 | The holdout has been seen, so it can no longer judge new models without bias | Test new models on new results, such as the complete 2026/27 season | 6, 8 |
-| 25 | "Both teams to score" is predicted no better than by the reference | Say so where the market is shown | 5 |
+| 25 | "Both teams to score" is predicted no better than by the reference | **Done in step 5.6.4:** the verdict is under the market, on the page of the match | 5 |
 | 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout. On the holdout, the difference comes mainly from La Liga: 0-0 was predicted at 8.5% and seen in 4.7%, 1-1 at 11.4% and 15.1% | 8 |
 | 27 | Tuned Elo is too confident for favourites | Calibration fitting | 6 |
 | 28 | Tuning gained only 0.002 to 0.003 on the holdout, which is not a clear improvement | Do not claim that tuning improved the models | 4 |
@@ -340,7 +345,7 @@ State of the repository and computer before Phase 1.
 | 34 | Predictions ignore results in conflict, but do not say so. `count_missing_results` counts only scheduled matches, so with conflicts alone a prediction keeps normal confidence, although the freshness of the league is `outdated`. Found in the review of step 5.2; there are no conflicts in the database today | **Resolved in step 5.3:** `conflicting_results` warning and low confidence, also for predictions saved before the conflict | 5 |
 | 35 | Failed imports are not saved, so the API cannot say that the last import failed. It shows only the date of the last success | Optional backlog. The owner decided on 2026-12-27 not to add a table now | 5 |
 | 36 | Every change in the results adds up to 1,260 predictions, about 3.7 MB | Accepted: the history is needed, and one import per round adds little | 5 |
-| 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. The interface should show the size of the difference too | 5 |
+| 37 | Many comparisons are made, so a few verdicts can be clear by chance | Explained in `docs/EVALUATION.md`. **Done in step 5.6.4:** each verdict can show the size of the difference, its interval, the number of matches and the period | 5 |
 | 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Resolved in step 5.3**, in two corrections. The first one depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
 | 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | **Resolved in step 5.6.1:** once a match is no longer upcoming, the last prediction of each model before the kick-off is shown, whatever its version | 5 |
 | 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | **Resolved in step 5.6.1:** the new field `confidence_when_generated` shows the saved value. `confidence` still describes the present | 5 |
@@ -362,6 +367,24 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.6.4, Match Analysis: the three models and their verdicts, run on 2026-12-30
+
+The browser used the real API with a copy of the real data, in a separate container. Invented reports, added only to that container, gave it conflicts, a postponed match and a cancelled match. The state `current` was tested only with simulated answers, because every real prediction is out of date.
+
+| Check | Result |
+|---|---|
+| `npm test` | 347 passed, in the time zones of Bucharest, Los Angeles and Tokyo. 43 are new. No earlier test was changed or removed |
+| Deliberate mistakes put into copies of the code | 76 of 76 found by the tests. In the first round four were not found, so the tests were made stricter |
+| Real browser at 320, 360, 768 and 1280 pixels, 8 matches: predictions that are outdated, replaced by newer results, closed, of a postponed and a cancelled match, and matches without predictions | No horizontal scrolling, nothing outside the window or cut off, no message in the console |
+| "Back" from the form and from the end of the page, at the same four widths | Exactly the earlier position, except at 320 pixels from the end of the page: 187 pixels lower |
+| Verdicts blocked, predictions blocked, then "Try again"; page opened with the database stopped | One message each time. Without the verdicts, the probabilities stay visible and every market says that its verdict could not be read. "Try again" repairs everything |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+
+Known limits, which do not block the next step:
+
+- At 320 pixels, "Back" to the end of a long page is not exact. To be looked at again in step 5.6.6, together with the exact scores, which make the page longer.
+- Models can disagree on one match, although no clear difference was found between them over all matches. For Ipswich Town v Hull City, Dixon-Coles gives the home win 22.1% and Elo 42.4%. Both teams have few recent matches, and the page warns about it.
 
 ### Step 5.6.3, Match Analysis: match and team form, run on 2026-12-29
 
