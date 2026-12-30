@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 
 import type { ApiData } from "../api/client";
 import { useApi, type RequestState } from "../api/useApi";
-import { modelName, type Performance } from "../models";
+import { findLowScores, modelName, type LowScore, type Performance } from "../models";
 import { EmptyState } from "./EmptyState";
 import type { Match } from "./MatchSummary";
 import { PredictionStatus, type Prediction } from "./PredictionStatus";
-import { ProbabilityBar, type Part } from "./ProbabilityBar";
+import { formatPercent, ProbabilityBar, type Part } from "./ProbabilityBar";
 import { ReliabilityNote } from "./ReliabilityNote";
 import { RequestContent } from "./RequestContent";
+import { ScoreHeatmap } from "./ScoreHeatmap";
 
 type MissingReason = NonNullable<ApiData<"/api/v1/predictions/{match_id}">["missing_reason"]>;
 
@@ -23,7 +24,7 @@ const NEUTRAL = "bg-slate-400";
 const ORANGE = "bg-orange-700";
 
 // About the height of the predictions, so that "Back" finds its earlier scroll position.
-const ROOM_FOR_PREDICTIONS = "min-h-[225rem] md:min-h-[128rem]";
+const ROOM_FOR_PREDICTIONS = "min-h-[312rem] md:min-h-[183rem]";
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -107,6 +108,70 @@ function ExpectedGoals({ match, predictions }: { match: Match; predictions: Pred
   );
 }
 
+/** Compares two saved numbers. Whether chance could explain the difference is not said. */
+function LowScoreSentence({ score, predicted, observed }: LowScore) {
+  const [expected, happened] = [formatPercent(predicted), formatPercent(observed)];
+  const often = predicted > observed ? "more often than" : "less often than";
+  return (
+    <>
+      {" "}
+      <span className="whitespace-nowrap">{score}</span>{" "}
+      {expected === happened
+        ? `was predicted as often as it happened (${happened}).`
+        : `was predicted ${often} it happened (${expected} against ${happened}).`}
+    </>
+  );
+}
+
+interface ExactScoresProps {
+  match: Match;
+  predictions: Prediction[];
+  performance: RequestState<Performance>;
+}
+
+function ExactScores({ match, predictions, performance }: ExactScoresProps) {
+  const covered = predictions.flatMap((prediction) =>
+    prediction.exact_scores?.length ? [{ prediction, scores: prediction.exact_scores }] : [],
+  );
+  if (covered.length === 0) return null;
+  const lowScores = covered.flatMap(({ prediction }) => {
+    const found = performance.kind === "loaded" ? findLowScores(performance.data, prediction) : [];
+    return found.length > 0 ? [{ model: prediction.model, found }] : [];
+  });
+  return (
+    <div className="min-w-0 md:col-span-2">
+      <Card title="Exact scores">
+        <p className="text-sm text-slate-600">
+          Predicted chances, not results. The goals of {match.home_team.name} come first.
+        </p>
+        <ul className="grid gap-x-10 md:grid-cols-2">
+          {covered.map(({ prediction, scores }) => (
+            <li key={prediction.model} className="mt-3 min-w-0">
+              <p className="font-medium">{modelName(prediction.model)}</p>
+              <ScoreHeatmap match={match} scores={scores} />
+            </li>
+          ))}
+        </ul>
+        <ReliabilityNote
+          market="exact_score"
+          models={covered.map(({ prediction }) => prediction)}
+          state={performance}
+        />
+        {lowScores.length > 0 && (
+          <ul aria-label="Low scores on past seasons" className="mt-2 text-sm">
+            {lowScores.map(({ model, found }) => (
+              <li key={model} className="mt-1">
+                {modelName(model)}:
+                {found.map((item) => <LowScoreSentence key={item.score} {...item} />)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 function PredictionDetails({ match, predictions }: { match: Match; predictions: Prediction[] }) {
   // Only the seasons that were not used to choose the settings are proof of anything.
   const performance = useApi("/api/v1/models/performance", { query: { split: "holdout" } });
@@ -172,6 +237,7 @@ function PredictionDetails({ match, predictions }: { match: Match; predictions: 
             ]
           }
         />
+        <ExactScores {...shared} match={match} />
       </div>
     </>
   );

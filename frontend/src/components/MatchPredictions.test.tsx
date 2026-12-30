@@ -203,13 +203,6 @@ describe("the markets", () => {
     expect(probabilities("Over/Under 0.5 goals").map(([model]) => model)).toEqual(["Dixon-Coles"]);
   });
 
-  test("do not show the exact scores yet", async () => {
-    await open([
-      { ...DIXON_COLES, most_likely_score: { home: 9, away: 8, probability: 0.777 } },
-    ]);
-    expect(text("Predictions")).not.toMatch(/9-8|77\.7/);
-  });
-
   test("have a picture that agrees with the numbers and is not read aloud", async () => {
     await open([DIXON_COLES]);
 
@@ -233,6 +226,202 @@ describe("the markets", () => {
     [0.9996, ">99.9%"],
   ])("write %f as %s", (probability, expected) => {
     expect(formatPercent(probability)).toBe(expected);
+  });
+});
+
+describe("the exact scores", () => {
+  type Scores = NonNullable<Prediction["exact_scores"]>;
+  /** Every score up to some goals, each with its own chance, in the order that the API promises. */
+  function distribution(first: [home: number, away: number, probability: number][], most = 10): Scores {
+    const scores = first.map(([home, away, probability]) => ({ home, away, probability }));
+    for (let home = 0; home <= most; home++) {
+      for (let away = 0; away <= most; away++) {
+        if (scores.some((item) => item.home === home && item.away === away)) continue;
+        scores.push({ home, away, probability: 1e-5 * (1 + (20 - home) / 100 + away / 10_000) });
+      }
+    }
+    return scores.sort((a, b) => b.probability - a.probability);
+  }
+  // 2-1 and 1-2 differ, so a table with its sides exchanged is found.
+  const FIRST: Parameters<typeof distribution>[0] = [
+    [1, 1, 0.141], [0, 0, 0.1234], [2, 1, 0.0912], [1, 0, 0.0811], [1, 2, 0.0613],
+    [0, 1, 0.0514], [2, 0, 0.0415], [0, 2, 0.0316], [2, 2, 0.0217], [3, 1, 0.0118],
+    [5, 0, 0.0092], [0, 5, 0.0083], [6, 0, 0.0204], [0, 6, 0.0302],
+  ];
+  const DC_SCORES = { ...DIXON_COLES, exact_scores: distribution(FIRST) };
+  const PO_SCORES = {
+    ...POISSON,
+    exact_scores: distribution([[0, 1, 0.1721], [1, 1, 0.1122], [0, 0, 0.0123]]),
+  };
+  const LOW = { "0-0": { predicted: 0.0717, observed: 0.052 }, "1-1": { predicted: 0.1106, observed: 0.1362 } };
+  const saved = (model: string, low_scores: unknown, comparisons: Comparison[], version?: string) => ({
+    ...result(model, "exact_score", comparisons, version),
+    metrics: { low_scores },
+  });
+  const RESULTS = [
+    ...PERFORMANCE,
+    saved("dixon-coles", LOW, [compare(PO), compare(REFERENCE, "better")]),
+    saved("poisson", { ...LOW, "0-0": { predicted: 0.0695, observed: 0.052 } }, [compare(DC), compare(REFERENCE, "better")]),
+  ];
+
+  const lists = () => region("Exact scores").getAllByRole("list").filter((list) => list.tagName === "OL");
+  const listed = (place = 0) => within(lists()[place]!).getAllByRole("listitem").map((item) => item.textContent);
+  const table = (place = 0) => region("Exact scores").getAllByRole("table")[place]!;
+  const cells = (place = 0) =>
+    [...table(place).querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")]);
+  const lowScores = () =>
+    region("Exact scores").queryByRole("list", { name: "Low scores on past seasons" });
+
+  test("show the ten most likely ones of each model, in the order of the API", async () => {
+    await open([DC_SCORES, PO_SCORES, ELO], RESULTS);
+
+    expect(listed()).toEqual([
+      "1-1 14.1%", "0-0 12.3%", "2-1 9.1%", "1-0 8.1%", "1-2 6.1%",
+      "0-1 5.1%", "2-0 4.2%", "0-2 3.2%", "0-6 3.0%", "2-2 2.2%",
+    ]);
+    expect(listed(1).slice(0, 3)).toEqual(["0-1 17.2%", "1-1 11.2%", "0-0 1.2%"]);
+    expect(listed(1)).toHaveLength(10);
+    expect(text("Exact scores")).toContain("The 10 most likely scores, in order");
+    // Each table is under the name of its own model, and Elo does not estimate scores.
+    const names = lists().map((list) => list.parentElement!.firstElementChild!.textContent);
+    expect(names).toEqual(["Dixon-Coles", "Poisson"]);
+    expect(region("Exact scores").getAllByRole("table")).toHaveLength(2);
+  });
+
+  test("keep the order of the API when chances are equal", async () => {
+    const equal = [[2, 0], [0, 2], [1, 1]].map(([home, away]) => ({ home: home!, away: away!, probability: 0.2 }));
+    await open([{ ...DIXON_COLES, exact_scores: equal }], RESULTS);
+    expect(listed()).toEqual(["2-0 20.0%", "0-2 20.0%", "1-1 20.0%"]);
+    expect(text("Exact scores")).toContain("The 3 most likely scores");
+  });
+
+  test("have a table with the home goals in the rows and the away goals in the columns", async () => {
+    await open([DC_SCORES], RESULTS);
+
+    const numbers = cells().map((row) => row.map((cell) => cell.textContent));
+    expect(numbers).toHaveLength(6);
+    expect(numbers[0]).toEqual(["12.3%", "5.1%", "3.2%", "<0.1%", "<0.1%", "0.8%"]);
+    expect(numbers[1]!.slice(0, 3)).toEqual(["8.1%", "14.1%", "6.1%"]);
+    expect(numbers[2]!.slice(0, 3)).toEqual(["4.2%", "9.1%", "2.2%"]);
+    expect(numbers[5]![0]).toBe("0.9%");
+
+    const headers = (scope: string) =>
+      [...table().querySelectorAll(`th[scope=${scope}]`)].map((header) => header.textContent);
+    expect(headers("row")).toEqual([0, 1, 2, 3, 4, 5].map((goals) => `Home 7 ${goals}`));
+    expect(headers("col")).toEqual([0, 1, 2, 3, 4, 5].map((goals) => `Away 7 ${goals}`));
+    expect(table().querySelector("caption")!.textContent).toContain(
+      "Rows: goals of Home 7. Columns: goals of Away 7.",
+    );
+  });
+
+  test("outside the table are counted together, so nothing is hidden", async () => {
+    await open([DC_SCORES], RESULTS);
+    // 6-0 and 0-6, and 83 others with almost no chance.
+    expect(text("Exact scores")).toContain("Other scores, with more than 5 goals for a team: 5.2%");
+  });
+
+  test("can go up to 20 goals, and still fit the same table", async () => {
+    await open([{ ...DIXON_COLES, exact_scores: distribution([[1, 1, 0.1], [20, 19, 0.3]], 20) }], RESULTS);
+
+    expect(listed()[0]).toBe("20-19 30.0%");
+    expect(cells().map((row) => row.length)).toEqual([6, 6, 6, 6, 6, 6]);
+    expect(text("Exact scores")).toContain("for a team: 30.4%");
+  });
+
+  test("that the API does not give are unknown, not impossible", async () => {
+    await open([{ ...DIXON_COLES, exact_scores: [{ home: 1, away: 0, probability: 0.6 }] }], RESULTS);
+
+    expect(cells()[1]!.map((cell) => cell.textContent)).toEqual(["60.0%", "–", "–", "–", "–", "–"]);
+    expect(text("Exact scores")).not.toMatch(/\b0\.0%|Other scores/);
+  });
+
+  test("have the same colour for the same chance in every table", async () => {
+    const chances = [0.12, 0.119, 0.08, 0.079, 0.04, 0.039, 0.01, 0.009, 0];
+    const at = (place: number) => [Math.floor(place / 6), place % 6] as const;
+    const scores = chances.map((probability, place) => ({ home: at(place)[0], away: at(place)[1], probability }));
+    // The second model has only small chances, and must not get darker because of it.
+    await open([{ ...DIXON_COLES, exact_scores: scores }, { ...POISSON, exact_scores: scores.slice(4) }], RESULTS);
+
+    const colours = (table: number, from: number) =>
+      chances.slice(from).map((_, place) => {
+        const [row, column] = at(place + from);
+        return cells(table)[row]![column]!.className.match(/bg-\S+/)?.[0];
+      });
+    const [b4, b3, b2, b1, none] = ["bg-blue-400", "bg-blue-300", "bg-blue-200", "bg-blue-100", "bg-slate-50"];
+    expect(colours(0, 0)).toEqual([b4, b3, b3, b2, b2, b1, b1, none, none]);
+    expect(colours(1, 4)).toEqual([b2, b1, b1, none, none]);
+  });
+
+  test("are called predictions, not results", async () => {
+    await open([DC_SCORES], RESULTS);
+    expect(text("Exact scores")).toContain("Predicted chances, not results. The goals of Home 7 come first.");
+  });
+
+  test.each([[null], [[]]])("are left out when no model gives them: %j", async (exact_scores) => {
+    await open([{ ...DIXON_COLES, exact_scores }, ELO], RESULTS);
+    expect(screen.queryByRole("region", { name: "Exact scores" })).toBeNull();
+  });
+
+  test("have a verdict, and say how 0-0 and 1-1 were predicted", async () => {
+    await open([DC_SCORES, PO_SCORES, ELO], RESULTS);
+
+    expect(verdict("Exact scores")).toBe(
+      "Better than the base rate. No clear difference between Dixon-Coles and Poisson.",
+    );
+    const oneOne = "1-1 was predicted less often than it happened (11.1% against 13.6%).";
+    expect([...lowScores()!.children].map((item) => item.textContent)).toEqual([
+      `Dixon-Coles: 0-0 was predicted more often than it happened (7.2% against 5.2%). ${oneOne}`,
+      `Poisson: 0-0 was predicted more often than it happened (7.0% against 5.2%). ${oneOne}`,
+    ]);
+  });
+
+  test("say what the saved numbers say, also when a new model is different", async () => {
+    const low = { "0-0": { predicted: 0.04, observed: 0.052 }, "1-1": { predicted: 0.13601, observed: 0.13599 } };
+    await open([DC_SCORES], [...PERFORMANCE, saved("dixon-coles", low, [compare(REFERENCE, "worse")])]);
+
+    // On 1X2 it is better.
+    expect(verdict("Exact scores")).toBe("Worse than the base rate.");
+    expect(lowScores()!.textContent).toBe(
+      "Dixon-Coles: 0-0 was predicted less often than it happened (4.0% against 5.2%). " +
+        "1-1 was predicted as often as it happened (13.6%).",
+    );
+  });
+
+  test("never use the results of another version", async () => {
+    await open([{ ...DC_SCORES, version: "2.0.0" }, PO_SCORES], RESULTS);
+
+    expect(verdict("Exact scores")).toContain("Dixon-Coles: No saved verdict for this version.");
+    expect(lowScores()!.textContent).toMatch(/^Poisson: /);
+  });
+
+  test.each([
+    ["nothing", undefined],
+    ["null", null],
+    ["a text", "none"],
+    ["empty scores", { "0-0": null, "1-1": {} }],
+    ["texts instead of numbers", { "0-0": { predicted: "0.07", observed: "0.05" } }],
+  ])("have no sentence about low scores when %s is saved", async (_name, low) => {
+    await open([DC_SCORES], [...PERFORMANCE, saved("dixon-coles", low, [compare(REFERENCE, "better")])]);
+
+    expect(lowScores()).toBeNull();
+    expect(verdict("Exact scores")).toBe("Better than the base rate.");
+    expect(listed()).toHaveLength(10);
+  });
+
+  test("stay visible without the verdicts, and do not look proven", async () => {
+    const usual = backend({ predictions: [DC_SCORES] }, RESULTS);
+    fetch = simulateFetch((signal, url) =>
+      url.includes("performance")
+        ? Promise.resolve(answerError(503, "database_unavailable", "No database"))
+        : usual(url, { signal }),
+    );
+    show();
+    await settled();
+
+    expect(alerts()).toHaveLength(1);
+    expect(listed()[0]).toBe("1-1 14.1%");
+    expect(region("Exact scores").getByText("The verdict could not be read.")).toBeTruthy();
+    expect(lowScores()).toBeNull();
   });
 });
 

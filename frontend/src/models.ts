@@ -37,6 +37,12 @@ export interface Verdict {
   numbers: { model: string; sampleSize: number; from: string; to: string; comparison: Comparison }[];
 }
 
+function findResult(performance: Performance, market: string, { model, version }: ModelVersion) {
+  return performance.find(
+    (item) => item.market === market && item.model.name === model && item.model.version === version,
+  );
+}
+
 /** What the saved results say about some models on one market. Nothing is calculated here. */
 export function findVerdict(performance: Performance, market: string, models: ModelVersion[]): Verdict {
   const isReference = ({ model, version }: ModelVersion) =>
@@ -44,9 +50,7 @@ export function findVerdict(performance: Performance, market: string, models: Mo
       (item) => item.model.role === "reference" && item.model.name === model && item.model.version === version,
     );
   const found = models.map(({ model, version }) => {
-    const result = performance.find(
-      (item) => item.market === market && item.model.name === model && item.model.version === version,
-    );
+    const result = findResult(performance, market, { model, version });
     return { model, version, result, comparison: result?.comparisons.find(isReference) };
   });
 
@@ -83,4 +87,26 @@ export function findVerdict(performance: Performance, market: string, models: Mo
       : [],
   );
   return { sentences, numbers };
+}
+
+export interface LowScore {
+  score: string;
+  /** The average probability before the matches, and how often the score really happened. */
+  predicted: number;
+  observed: number;
+}
+
+/** How 0-0 and 1-1 were predicted on past seasons. Empty when it is not saved for this version. */
+export function findLowScores(performance: Performance, model: ModelVersion): LowScore[] {
+  // The contract does not describe the metrics, so nothing about their form is certain.
+  const saved = findResult(performance, "exact_score", model)?.metrics["low_scores"] as
+    | Record<string, Partial<Record<string, unknown>> | null>
+    | null
+    | undefined;
+  return ["0-0", "1-1"].flatMap((score) => {
+    const { predicted, observed } = saved?.[score] ?? {};
+    return typeof predicted === "number" && typeof observed === "number"
+      ? [{ score, predicted, observed }]
+      : [];
+  });
 }

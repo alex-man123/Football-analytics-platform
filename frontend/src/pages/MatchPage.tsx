@@ -30,7 +30,7 @@ export function MatchPage() {
 
 // About the height of a match with both forms and the predictions. "Back" returns to the
 // earlier scroll position before the match arrives, so the page must already be long enough.
-const ROOM_FOR_THE_MATCH = "min-h-[410rem] md:min-h-[230rem]";
+const ROOM_FOR_THE_MATCH = "min-h-[494rem] md:min-h-[278rem]";
 
 function MatchAnalysis({ matchId }: { matchId: number }) {
   const answer = useApi("/api/v1/matches/{match_id}", { path: { match_id: matchId } });

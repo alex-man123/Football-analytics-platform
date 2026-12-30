@@ -38,7 +38,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.6.2 — Fixtures page | Finished |
 | 5.6.3 — Match Analysis: match and team form | Finished |
 | 5.6.4 — Match Analysis: the three models and their verdicts | Finished |
-| 5.6.5 — Match Analysis: exact scores | Not started |
+| 5.6.5 — Match Analysis: exact scores | Finished |
 | 5.6.6 — Final checks | Not started |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
@@ -78,6 +78,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.6.2: Fixtures page, with the upcoming matches, filters for the league and the season kept in the address, pages of 20 matches and a link to each match. Commit `1d064bd`. Then one error message instead of three on this page when the backend is stopped. Commit `b75bdb5`
 - [x] 5.6.3: Match Analysis with the match, its state and score, the reports of the providers with their conflicts, and the form of both teams
 - [x] 5.6.4: Match Analysis with the predictions of the three models: expected goals, 1X2, four goal lines, both teams to score, their state and warnings, and the verdict of each market
+- [x] 5.6.5: exact scores of Dixon-Coles and Poisson on the same page, with their verdict and how 0-0 and 1-1 were predicted on past seasons
 
 ### Phase 4
 
@@ -304,6 +305,10 @@ State of the repository and computer before Phase 1.
 | 2026-12-30 | After the kick-off, the page shows only the confidence from when the prediction was made. Before it, both are shown when they differ | The present confidence of a closed prediction is always reduced, so it says nothing |
 | 2026-12-30 | Models with the same time, data, state and confidence are described together | They are generated together, so the same facts would appear three times |
 | 2026-12-30 | The probabilities are simple bars with the numbers written below, without Recharts | A bar of two or three parts needs no library. Recharts is considered again for the exact scores, in step 5.6.5 |
+| 2026-12-30 | The exact scores are a coloured HTML table, also without Recharts | Recharts has no heatmap and would add about ten dependencies. In a table every number is written, so colour is never the only sign, and a screen reader can read it |
+| 2026-12-30 | The page lists the ten most likely scores of each model, then all scores from 0-0 to 5-5. The rest is one number, "Other scores". It is the only number added up on the page, and only from probabilities of the API | The API gives at least 121 scores, and most of them have almost no chance. A larger table does not fit a phone |
+| 2026-12-30 | The colours have fixed limits, the same for every model and match | With limits that depend on the match, the same colour would mean different chances |
+| 2026-12-30 | The sentence about 0-0 and 1-1 is made from the saved holdout numbers of the exact model version. It shows both numbers, and does not say if chance could explain the difference | A fixed text would become wrong with the next model. The API has no interval for these numbers |
 
 ## Known issues and risks
 
@@ -334,7 +339,7 @@ State of the repository and computer before Phase 1.
 | 23 | Predictions for 2026/27 use results only up to 2026-09-20, because newer ones are missing | Every prediction carries a warning; solved by the football-data.org import | 2 |
 | 24 | The holdout has been seen, so it can no longer judge new models without bias | Test new models on new results, such as the complete 2026/27 season | 6, 8 |
 | 25 | "Both teams to score" is predicted no better than by the reference | **Done in step 5.6.4:** the verdict is under the market, on the page of the match | 5 |
-| 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout. On the holdout, the difference comes mainly from La Liga: 0-0 was predicted at 8.5% and seen in 4.7%, 1-1 at 11.4% and 15.1% | 8 |
+| 26 | 0-0 is predicted too often and 1-1 too rarely | Study other score models later, not on the holdout. On the holdout, the difference comes mainly from La Liga: 0-0 was predicted at 8.5% and seen in 4.7%, 1-1 at 11.4% and 15.1%. Since step 5.6.5, the page of the match says it, with the numbers of both leagues together | 8 |
 | 27 | Tuned Elo is too confident for favourites | Calibration fitting | 6 |
 | 28 | Tuning gained only 0.002 to 0.003 on the holdout, which is not a clear improvement | Do not claim that tuning improved the models | 4 |
 | 29 | Only the 2.5 goal line was evaluated, although four lines are predicted | **Resolved in step 5.3:** all four lines are evaluated. None is clearly better than the reference on the holdout | 5 |
@@ -367,6 +372,25 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.6.5, Match Analysis: exact scores, run on 2026-12-30
+
+The browser used the real API with a copy of the real data, in a separate container, with the same invented reports as in step 5.6.4.
+
+| Check | Result |
+|---|---|
+| `npm test` | 365 passed, in the time zones of Bucharest, Los Angeles and Tokyo. 19 are new. One earlier test is gone: it expected the exact scores to be missing |
+| Deliberate mistakes put into copies of the code | 122 of 122 found by the tests: 46 new ones and the 76 of step 5.6.4. In the first round one was not found, because two verdicts had the same text, so the test was made stricter |
+| Real browser at 320, 360, 768 and 1280 pixels, 8 matches: predictions that are outdated, replaced by newer results, closed, of a postponed and a cancelled match, and matches without predictions | No horizontal scrolling, nothing outside the window or cut off, no message in the console |
+| "Back" from the form and from the end of the page, at the same four widths | Exactly the earlier position, except at 320 pixels from the end of the page: 15 pixels lower. In step 5.6.4 it was 187 |
+| Verdicts blocked, predictions blocked, then "Try again"; page opened with the database stopped | One message each time. Without the verdicts, the exact scores stay visible and say that their verdict could not be read. "Try again" repairs everything |
+| `npm run build`, `tests/test_api_contract.py` | Passed. The backend did not change, so its other tests were not run again |
+| Real database | Identical before and after |
+
+Known limits, which do not block the next step:
+
+- On a phone the page is long: about 7,900 pixels at a width of 320. To be looked at in step 5.6.6.
+- The contract does not describe the saved numbers for 0-0 and 1-1. If their form changes in the backend, the sentence disappears without an error.
 
 ### Step 5.6.4, Match Analysis: the three models and their verdicts, run on 2026-12-30
 
