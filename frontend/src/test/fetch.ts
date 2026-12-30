@@ -102,6 +102,40 @@ export function inventedForm(team: Schemas["TeamName"], form: Partial<Form> = {}
   };
 }
 
+type Prediction = Schemas["PredictionDetail"];
+
+/** A current prediction of a model without goals, unless the test says otherwise. */
+export function inventedPrediction(model: string, prediction: Partial<Prediction> = {}): Prediction {
+  return {
+    model,
+    version: "1.1.0",
+    generated_at: "2030-09-10T06:00:00Z",
+    data_cutoff_at: "2030-09-10T05:00:00Z",
+    state: "current",
+    state_reasons: [],
+    confidence: "normal",
+    outcome: { home: 0.5, draw: 0.3, away: 0.2 },
+    expected_goals: null,
+    most_likely_score: null,
+    over_under: null,
+    both_teams_to_score: null,
+    exact_scores: null,
+    confidence_when_generated: "normal",
+    inputs: {
+      fingerprint: "invented",
+      results: 100,
+      latest_result_at: "2030-09-08T19:00:00Z",
+      missing_results: 0,
+      conflicting_results: 0,
+    },
+    warnings: [],
+    diagnostics: {},
+    ...prediction,
+  };
+}
+
+type MatchPredictions = Omit<Schemas["MatchPredictions"], "match">;
+
 /** An error in the usual form of the API. */
 export function answerError(status: number, code: string, message: string): Response {
   const body: Schemas["ErrorResponse"] = { error: { code, message, details: [] } };
@@ -140,6 +174,8 @@ export function simulateBackend(
   fixtures: Fixture[] = [],
   matches: Match[] = [],
   forms: Form[] = [],
+  predictions: Partial<MatchPredictions> = {},
+  performance: Schemas["PerformanceItem"][] = [],
 ) {
   const health: Schemas["HealthResponse"] = { status: "ok", database: "ok" };
   return simulateFetch(async (_signal, url) => {
@@ -162,6 +198,18 @@ export function simulateBackend(
         ? Response.json(match)
         : answerError(404, "match_not_found", `There is no match with the ID ${matchId}`);
     }
+    const predictedId = /^\/api\/v1\/predictions\/(\d+)$/.exec(url)?.[1];
+    if (predictedId) {
+      const answer: Schemas["MatchPredictions"] = {
+        match: inventedFixture(Number(predictedId)),
+        status: "upcoming",
+        predictions: [],
+        missing_reason: predictions.predictions?.length ? null : "not_generated",
+        ...predictions,
+      };
+      return Response.json(answer);
+    }
+    if (pathname === "/api/v1/models/performance") return Response.json(performance);
     const teamId = /^\/api\/v1\/teams\/(\d+)\/form$/.exec(pathname)?.[1];
     if (teamId) {
       const form = forms.find(({ team }) => team.id === Number(teamId));

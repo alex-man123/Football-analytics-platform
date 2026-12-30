@@ -2,7 +2,7 @@
 
 A local platform for analysing and predicting football matches, starting with the Premier League and La Liga. It is built for learning, experimentation and portfolio use. It does not place bets or connect to bookmakers.
 
-> **Status:** Phase 5 of 8 (REST API and web interface) is in progress. Predictions and historical evaluation work from the command line. The API can show them, but the web page cannot yet. Current predictions are **not up to date**, because recent 2026/27 results are missing.
+> **Status:** Phase 5 of 8 (REST API and web interface) is in progress. Predictions and historical evaluation work from the command line. The web page shows the predictions of each match, except the exact scores. Current predictions are **not up to date**, because recent 2026/27 results are missing.
 
 ## Features
 
@@ -21,7 +21,8 @@ Available now:
 - Backtesting on past seasons, with Log Loss, Brier Score and calibration
 - React application with a menu, page addresses and the status of the API and the database. The pages Dashboard and Predictions exist, but have no content yet
 - Fixtures page: upcoming matches, with filters for the league and the season and a link to each match. The filters stay in the address, so a view can be reloaded or shared
-- Match Analysis page: the match with its state and score, what each provider reported, conflicts between the reports, and the form of both teams. The predictions are not on this page yet
+- Match Analysis page: the match with its state and score, what each provider reported, conflicts between the reports, and the form of both teams
+- Predictions on the same page: expected goals, 1X2, Over/Under and both teams to score from the three models, with the state of the predictions, their warnings, and how each market did on past seasons. The exact scores are not on this page yet
 - A warning on every page when the data of a league is not up to date
 
 Planned features are listed in the [roadmap](#roadmap).

@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router";
 
 import { useApi, type RequestState } from "../api/useApi";
 import { EmptyState } from "../components/EmptyState";
+import { MatchPredictions } from "../components/MatchPredictions";
 import { MatchDifferences, MatchSources } from "../components/MatchReports";
 import { MatchSummary, type Match } from "../components/MatchSummary";
 import { Page } from "../components/Page";
@@ -27,9 +28,9 @@ export function MatchPage() {
   return <Page title="Match Analysis"><MatchAnalysis matchId={matchId} /></Page>;
 }
 
-// About the height of a match with both forms. "Back" returns to the earlier scroll position
-// before the match arrives, so the page must already be long enough.
-const ROOM_FOR_THE_MATCH = "min-h-[170rem] md:min-h-[95rem]";
+// About the height of a match with both forms and the predictions. "Back" returns to the
+// earlier scroll position before the match arrives, so the page must already be long enough.
+const ROOM_FOR_THE_MATCH = "min-h-[410rem] md:min-h-[230rem]";
 
 function MatchAnalysis({ matchId }: { matchId: number }) {
   const answer = useApi("/api/v1/matches/{match_id}", { path: { match_id: matchId } });
@@ -54,6 +55,7 @@ function MatchAnalysis({ matchId }: { matchId: number }) {
               <MatchSummary match={match} />
               <MatchDifferences match={match} />
               <TeamForms match={match} />
+              <MatchPredictions match={match} />
               <MatchSources match={match} />
             </>
           )
