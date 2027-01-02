@@ -80,6 +80,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.6.4: Match Analysis with the predictions of the three models: expected goals, 1X2, four goal lines, both teams to score, their state and warnings, and the verdict of each market
 - [x] 5.6.5: exact scores of Dixon-Coles and Poisson on the same page, with their verdict and how 0-0 and 1-1 were predicted on past seasons
 - [x] 5.6.6: final checks of the whole step 5.6. All acceptance criteria are met, and no code had to change
+- [x] Before step 5.7: the list of predictions also gives the warnings saved with each prediction (issue 41)
 
 ### Phase 4
 
@@ -142,7 +143,6 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
 - [ ] Phase 5, steps 5.7 and 5.8
-- [ ] Before step 5.7: issue 41, found in the review of step 5.3
 - [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
 
@@ -311,6 +311,7 @@ State of the repository and computer before Phase 1.
 | 2026-12-30 | The colours have fixed limits, the same for every model and match | With limits that depend on the match, the same colour would mean different chances |
 | 2026-12-30 | The sentence about 0-0 and 1-1 is made from the saved holdout numbers of the exact model version. It shows both numbers, and does not say if chance could explain the difference | A fixed text would become wrong with the next model. The API has no interval for these numbers |
 | 2027-01-02 | Owner: two limits of Match Analysis are accepted for now: at 320 pixels, "Back" to the end of the page can be a few pixels off, and the page is about 7,900 pixels long. A link to the predictions is not added now | Step 5.6.6 only checks. An exact position for every match would need the data to be kept between pages |
+| 2027-01-02 | Owner: `warnings` is also in the list of predictions, with the saved texts. `state_reasons` does not change | The data was already saved and read, only not sent. A cold start among the reasons of the state would say that a `current` prediction is out of date |
 
 ## Known issues and risks
 
@@ -356,7 +357,7 @@ State of the repository and computer before Phase 1.
 | 38 | A reported result was ignored without a warning when another report moved the match to a future day. Conflicts were counted only after the kick-off. If the other provider only gave a new date, there was no conflict at all | **Resolved in step 5.3**, in two corrections. The first one depended on the current time: the warning disappeared when the new date had passed, and never appeared for a new date in the past. Now `resolution.py` saves such a match as a conflict, with the reason. There are no such matches in the database, which has reports from OpenFootball only | 5 |
 | 39 | The API shows only predictions of the model versions in use. After a new version, matches already played would show no predictions, with the wrong reason `not_generated_before_kickoff`, although they are saved | **Resolved in step 5.6.1:** once a match is no longer upcoming, the last prediction of each model before the kick-off is shown, whatever its version | 5 |
 | 40 | A prediction saved with normal confidence is shown as `reduced` after the match has started. The confidence before the match is not visible | **Resolved in step 5.6.1:** the new field `confidence_when_generated` shows the saved value. `confidence` still describes the present | 5 |
-| 41 | The list of predictions does not say why a `current` prediction has low confidence. The reason, a team with few recent matches, is only in the answer for one match | Backlog: before step 5.7 | 5 |
+| 41 | The list of predictions does not say why a `current` prediction has low confidence. The reason, a team with few recent matches, is only in the answer for one match | **Resolved before step 5.7:** the list gives the saved `warnings`, like the answer for one match. Some warnings do not lower the confidence, so a page must not call them its reasons | 5 |
 | 42 | Without new results, a prediction stays `current` and `generate` does not renew it, although old matches lose weight. The same calculation differs by up to 1.7 percentage points after 30 days and 3.7 after 90. Elo does not change | Backlog. It matters mostly during the summer break | 5 |
 | 43 | When matches without a result are postponed, a prediction becomes `current`, but its saved text still says "not up to date" until the next `generate` | Backlog | 5 |
 | 44 | On the day of a match without a confirmed time, the predictions of the league become `outdated` at 00:00 UTC, before the match can have started. All 210 future La Liga matches have only a date | Backlog. Solved by the times from football-data.org | 5 |
@@ -374,6 +375,23 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Issue 41, warnings in the list of predictions, run on 2027-01-02
+
+The tests and the comparison used a separate container, the comparison with a copy of the real data.
+
+| Check | Result |
+|---|---|
+| The new test on the code before the change | Failed as expected: a team without history gave `current`, no reason and `reduced` confidence. Two existing tests were extended and failed too |
+| `pytest` | 834 passed: the 833 earlier ones and 1 new; 1 deprecation warning (issue 15) |
+| 1,206 items of the list, before and after the change, at the same moment | Identical, except for the new field. 342 of them, for 114 matches, now say that a team has little history |
+| 68 answers for one match, before and after the change | Identical |
+| Contract | Exported again, with new types |
+| `npm test`, `npm run build` | 365 passed, in the time zones of Bucharest, Los Angeles and Tokyo; passed. Only the generated types changed |
+| `alembic check` | Passed; no migration needed |
+| Real database | Identical before and after |
+
+A frontend with the new contract refuses the list of a backend from before this change, because the new field is missing. Both are always updated together. No page shows the list before step 5.7.
 
 ### Step 5.6.6, final checks of step 5.6, run on 2027-01-02
 

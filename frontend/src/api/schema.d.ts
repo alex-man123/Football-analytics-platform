@@ -844,6 +844,8 @@ export interface components {
             outcome: components["schemas"]["OutcomeProbabilities"];
             expected_goals: components["schemas"]["ExpectedGoals"] | null;
             most_likely_score: components["schemas"]["ExactScore"] | null;
+            /** Warnings */
+            warnings: string[];
             /** Over Under */
             over_under: components["schemas"]["OverUnder"][] | null;
             both_teams_to_score: components["schemas"]["BothTeamsToScore"] | null;
@@ -855,8 +857,6 @@ export interface components {
              */
             confidence_when_generated: "normal" | "reduced";
             inputs: components["schemas"]["PredictionInputs"];
-            /** Warnings */
-            warnings: string[];
             /** Diagnostics */
             diagnostics: {
                 [key: string]: unknown;
@@ -909,6 +909,8 @@ export interface components {
             outcome: components["schemas"]["OutcomeProbabilities"];
             expected_goals: components["schemas"]["ExpectedGoals"] | null;
             most_likely_score: components["schemas"]["ExactScore"] | null;
+            /** Warnings */
+            warnings: string[];
         };
         /** ProviderImport */
         ProviderImport: {

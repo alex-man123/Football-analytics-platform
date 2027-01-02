@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_now, get_read_session
 from app.main import app
-from app.models import Match, MatchStatus, ModelVersion, Prediction, ValidationStatus
+from app.models import Match, MatchStatus, ModelVersion, Prediction, Team, ValidationStatus
 from app.predictions.__main__ import generate
 from app.predictions.base import PredictionModel
 from app.predictions.elo import EloModel
@@ -104,6 +104,31 @@ def test_list_shows_the_saved_numbers(session: Session, read: Read, now: datetim
         assert datetime.fromisoformat(shown["generated_at"]) == saved.generated_at
         assert datetime.fromisoformat(shown["data_cutoff_at"]) == saved.data_cutoff_at == now
         assert judge(shown) == ("current", [], "normal")
+        # Nothing to warn about is an empty list, never a missing one.
+        assert shown["warnings"] == saved.warnings == []
+
+
+def test_list_says_why_a_current_prediction_has_low_confidence(
+    session: Session, read: Read, now: datetime
+) -> None:
+    newcomer = Team(name="New team", country="Testland")
+    session.add(newcomer)
+    session.flush()
+    upcoming(session)[0].home_team_id = newcomer.id
+    session.flush()
+    later = now + timedelta(seconds=4)
+    generate(session, ["alpha"], later)
+
+    for model in create_models():
+        items = read(f"?model={model.name}", at=later)["items"]
+        first, *others = [item["prediction"] for item in items]
+        # Nothing is out of date, so the state has no reason to give.
+        assert judge(first) == ("current", [], "reduced")
+        assert first["warnings"] == [
+            "cold_start: the home team has 0 league matches in the last 365 days, fewer than 8"
+        ]
+        assert {judge(item)[2] for item in others} == {"normal"}
+        assert [item["warnings"] for item in others] == [[]] * 9
 
 
 def test_list_can_show_another_model(read: Read) -> None:
@@ -611,6 +636,7 @@ def test_list_of_predictions_keeps_its_fields(read: Read) -> None:
         "outcome",
         "expected_goals",
         "most_likely_score",
+        "warnings",
     }
 
 

@@ -54,6 +54,9 @@ class PredictionSummary(BaseModel):
     # Missing for models that do not estimate goals, such as Elo.
     expected_goals: ExpectedGoals | None
     most_likely_score: ExactScore | None
+    # Saved with the prediction, so they describe the moment when it was made. They explain a low
+    # confidence, but some of them, such as a limited low-score correction, do not lower it.
+    warnings: list[str]
 
 
 class UpcomingPrediction(BaseModel):
@@ -70,7 +73,6 @@ class PredictionDetail(PredictionSummary):
     # describe the present, so after the kick-off only this one can still be normal.
     confidence_when_generated: Literal["normal", "reduced"]
     inputs: PredictionInputs
-    warnings: list[str]
     diagnostics: dict[str, Any]
 
 

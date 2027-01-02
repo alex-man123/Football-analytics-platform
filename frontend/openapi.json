@@ -2703,6 +2703,13 @@
               }
             ]
           },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
           "over_under": {
             "anyOf": [
               {
@@ -2752,13 +2759,6 @@
           "inputs": {
             "$ref": "#/components/schemas/PredictionInputs"
           },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Warnings"
-          },
           "diagnostics": {
             "additionalProperties": true,
             "type": "object",
@@ -2777,12 +2777,12 @@
           "outcome",
           "expected_goals",
           "most_likely_score",
+          "warnings",
           "over_under",
           "both_teams_to_score",
           "exact_scores",
           "confidence_when_generated",
           "inputs",
-          "warnings",
           "diagnostics"
         ],
         "title": "PredictionDetail"
@@ -2905,6 +2905,13 @@
                 "type": "null"
               }
             ]
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
           }
         },
         "type": "object",
@@ -2918,7 +2925,8 @@
           "confidence",
           "outcome",
           "expected_goals",
-          "most_likely_score"
+          "most_likely_score",
+          "warnings"
         ],
         "title": "PredictionSummary"
       },

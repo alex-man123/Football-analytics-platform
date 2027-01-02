@@ -210,6 +210,7 @@ def summarize(
         ),
         "expected_goals": goals,
         "most_likely_score": prediction.markets["exact_scores"][0] if prediction.markets else None,
+        "warnings": prediction.warnings,
     }
 
 
@@ -229,7 +230,6 @@ def describe(
         exact_scores=markets.exact_scores if markets else None,
         confidence_when_generated=prediction.diagnostics["confidence"],
         inputs=prediction.diagnostics["inputs"],
-        warnings=prediction.warnings,
         diagnostics={
             key: value for key, value in prediction.diagnostics.items() if key not in hidden
         },
