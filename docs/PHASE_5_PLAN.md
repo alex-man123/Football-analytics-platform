@@ -262,6 +262,13 @@ Each step ends with tests, documentation and a report. The commit and the push f
 
 **5.6 — Fixtures and Match Analysis.**
 - Accepted when: filters work and stay in the address; all content of spec section 16.1 is present; the three models are visible; each market shows its verdict.
+- **Finished on 2027-01-02.** All four criteria are met:
+  - The league, the season and the page number are only in the address. Reload, "Back" and "Forward" show the same matches.
+  - The Match Analysis page has all content of spec section 16.1. The numbers on the page were compared with the answers of the API.
+  - Dixon-Coles, Poisson and Elo appear together. Elo gives only 1X2, and the page says that it does not estimate goals.
+  - Each of the seven markets shows its verdict, from the holdout. The expected goals are not a market, so they have none.
+  - Recharts was not needed: the probabilities are simple bars, and the exact scores are a coloured table.
+  - The details of all checks and the known limits are in `PROGRESS.md`. Issue 41 comes before step 5.7.
 
 **5.7 — Predictions and Dashboard.**
 - Accepted when: all content of spec section 16.1 is present; a model can be selected; nothing outdated looks current.

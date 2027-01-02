@@ -2,7 +2,7 @@
 
 A local platform for analysing and predicting football matches, starting with the Premier League and La Liga. It is built for learning, experimentation and portfolio use. It does not place bets or connect to bookmakers.
 
-> **Status:** Phase 5 of 8 (REST API and web interface) is in progress. Predictions and historical evaluation work from the command line. The web page shows the predictions of each match. Current predictions are **not up to date**, because recent 2026/27 results are missing.
+> **Status:** Phase 5 of 8 (REST API and web interface) is in progress. Predictions and historical evaluation work from the command line. The web page shows the saved predictions of upcoming matches. After the kick-off, it shows the last ones made before it, if there are any, so most past matches have none. Current predictions are **not up to date**, because recent 2026/27 results are missing.
 
 ## Features
 

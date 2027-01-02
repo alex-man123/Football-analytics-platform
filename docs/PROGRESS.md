@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-30
+Last updated: 2027-01-02
 
 ## Current phase
 
@@ -18,7 +18,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.3 — Predictions and models | Finished |
 | 5.4 — Backtesting API | Finished |
 | 5.5 — Frontend foundation | Finished |
-| 5.6 — Fixtures and Match Analysis | In progress, see the substeps below |
+| 5.6 — Fixtures and Match Analysis | Finished |
 | 5.7 — Predictions and Dashboard | Not started |
 | 5.8 — End to end and closing | Not started |
 
@@ -39,7 +39,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 | 5.6.3 — Match Analysis: match and team form | Finished |
 | 5.6.4 — Match Analysis: the three models and their verdicts | Finished |
 | 5.6.5 — Match Analysis: exact scores | Finished |
-| 5.6.6 — Final checks | Not started |
+| 5.6.6 — Final checks | Finished |
 
 **Open criterion from Phase 2:** the football-data.org integration is tested only with simulated answers. The owner approved Phase 2 on the condition that this stays open until it works with the real API.
 
@@ -79,6 +79,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 - [x] 5.6.3: Match Analysis with the match, its state and score, the reports of the providers with their conflicts, and the form of both teams
 - [x] 5.6.4: Match Analysis with the predictions of the three models: expected goals, 1X2, four goal lines, both teams to score, their state and warnings, and the verdict of each market
 - [x] 5.6.5: exact scores of Dixon-Coles and Poisson on the same page, with their verdict and how 0-0 and 1-1 were predicted on past seasons
+- [x] 5.6.6: final checks of the whole step 5.6. All acceptance criteria are met, and no code had to change
 
 ### Phase 4
 
@@ -140,7 +141,7 @@ Next approved task: the steps of `docs/PHASE_5_PLAN.md`, in order. A step starts
 
 - [ ] Owner confirms that the project works from `C:\dev\ai-sports-predictor`. Until then, never delete the old copy in OneDrive
 
-- [ ] Phase 5, steps 5.6 to 5.8
+- [ ] Phase 5, steps 5.7 and 5.8
 - [ ] Before step 5.7: issue 41, found in the review of step 5.3
 - [ ] Optional backlog: save failed imports (issue 35), and issues 42, 43 and 44
 - [ ] **Open from Phase 2:** owner adds a football-data.org key to `.env`; then add its team IDs to `teams.json` and run the first real import
@@ -309,6 +310,7 @@ State of the repository and computer before Phase 1.
 | 2026-12-30 | The page lists the ten most likely scores of each model, then all scores from 0-0 to 5-5. The rest is one number, "Other scores". It is the only number added up on the page, and only from probabilities of the API | The API gives at least 121 scores, and most of them have almost no chance. A larger table does not fit a phone |
 | 2026-12-30 | The colours have fixed limits, the same for every model and match | With limits that depend on the match, the same colour would mean different chances |
 | 2026-12-30 | The sentence about 0-0 and 1-1 is made from the saved holdout numbers of the exact model version. It shows both numbers, and does not say if chance could explain the difference | A fixed text would become wrong with the next model. The API has no interval for these numbers |
+| 2027-01-02 | Owner: two limits of Match Analysis are accepted for now: at 320 pixels, "Back" to the end of the page can be a few pixels off, and the page is about 7,900 pixels long. A link to the predictions is not added now | Step 5.6.6 only checks. An exact position for every match would need the data to be kept between pages |
 
 ## Known issues and risks
 
@@ -372,6 +374,34 @@ State of the repository and computer before Phase 1.
 1. Remove `external_id`, `source_payload` and `imported_at` from `matches`? They are not used, because `match_source_records` holds this information. The owner decided to keep them until football-data.org is verified with the real API. No model or evaluation code uses them.
 
 ## Tests and results
+
+### Step 5.6.6, final checks of step 5.6, run on 2027-01-02
+
+Everything ran on commit `7034ecb`. The backend tests and the browser used a separate container, with a copy of the real data for the browser. Invented reports, added only to that copy, gave it conflicts, a postponed match and a cancelled match.
+
+| Check | Result |
+|---|---|
+| `pytest` | 833 passed; 1 deprecation warning (issue 15). In a first run only 417 passed, because the empty databases that the tests start from were missing on the test server. They were created there, and the whole suite ran again |
+| `alembic check` | Passed; no migration needed |
+| `npm test` | 365 passed, in the time zones of Bucharest, Los Angeles and Tokyo |
+| New installation of the frontend from a clone of GitHub, then new types, `npm test` and `npm run build` | Passed. The new types are identical to the saved ones, and `npm audit` reports 0 vulnerabilities |
+| Deliberate mistakes put into copies of the code, from steps 5.5.5 to 5.6.5 | 314 of 314 found by the tests. Five old ones were first adapted, because the code they change had been moved or rewritten |
+| Real browser at 320, 360, 768 and 1280 pixels, 19 addresses each: all match states, conflicts, unknown hour, no predictions, no matches, and addresses that do not exist | No horizontal scrolling, nothing outside the window or cut off, no message in the console |
+| Numbers on these pages compared with the API: matches in the list, 1X2, expected goals, goal lines, both teams to score, exact scores and warnings | 531 values at each width, no difference |
+| Scores and form of both teams compared with the API, for 11 matches at 1280 pixels | 835 values, no difference. The form of a past match has no later result |
+| Filters, next page, reload, then three steps back and three forward | The same address, filters and matches each time |
+| From Fixtures to a match, to a match in its form, and back, at the same four widths | Exactly the earlier position at every step, for a match other than the one of step 5.6.5 |
+| The keyboard alone, from the menu to a match and its details | Every stop has a visible focus. Enter opens the match and moves the focus to its heading |
+| Blocked in turn, then "Try again": matches, seasons, one match, both forms, predictions, verdicts | One clear message each time. What does not depend on the blocked request stays visible. "Try again" repairs everything |
+| API stopped and started again; database of the copy stopped | One clear message, and no number that looks like a prediction. "Try again" repairs the page when the API is back |
+| README compared with the project | The 15 endpoints with their parameters, the links and the `npm` commands are correct. One sentence said that every match has predictions; corrected |
+| Real database | Identical before and after |
+
+Known limits, which do not block the next step:
+
+- At 320 pixels, "Back" to the end of the page was 15 pixels lower for one match in step 5.6.5, and exact for the match of this step. The reserved height is an estimate. Accepted by the owner.
+- On a phone the page is long, and the predictions come after the form of both teams. Accepted by the owner.
+- The state `current` was seen only with simulated answers, because every real prediction is out of date.
 
 ### Step 5.6.5, Match Analysis: exact scores, run on 2026-12-30
 
